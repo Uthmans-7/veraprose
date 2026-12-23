@@ -14,7 +14,7 @@ Most AI humanizers force a bad trade-off: aggressive tools mangle grammar and si
 ## Quick Start
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/Uthmans-7/veraprose.git
 cd veraprose
 python3 -m venv .venv
 source .venv/bin/activate
