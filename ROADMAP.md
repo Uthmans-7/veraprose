@@ -41,21 +41,21 @@ VeraProse addresses all three through **structure-first rewriting + personal voi
 
 ---
 
-## Phase 2 — Local Neural Detection Signals & Agent Integrations (v0.2.x — Weeks 2–4)
+## Phase 2 — Local Neural Detection Signals & Agent Integrations (v0.2.0 — Completed)
 
-**Goal:** Upgrade the local auditor from pure stylometry to zero-shot neural LM scoring and plug VeraProse directly into developer/writer workflows.
+**Goal:** Upgrade the local auditor with watermark forensics & optional zero-shot neural LM scoring, add Markdown/LaTeX/DOCX/PDF format safety, and plug VeraProse directly into developer/writer agent workflows.
 
-- [ ] **Optional Local Zero-Shot Neural Detectors (`veraprose[ml]`)**
-  - Integrate CPU/GPU **Binoculars** (cross-perplexity ratio via small base/instruct LM pair such as `Qwen2.5-0.5B` + `Qwen2.5-0.5B-Instruct`).
-  - Integrate **Fast-DetectGPT** conditional probability curvature scoring.
-  - Integrate **KGW / Unigram Watermark** detector (tokenizer-only statistical check).
-- [ ] **Document Format Support**
-  - Native `.md`, `.docx`, `.pdf`, and `.tex` (LaTeX-safe mode that locks equations, `\cite{}`, code blocks, and Markdown tables untouched).
-- [ ] **Agent Ecosystem Distribution**
-  - **MCP Server (`veraprose-mcp`)** so Claude Code, Cursor, Codex, and Windsurf can call `audit_text`, `extract_facts`, and `rewrite_in_voice` natively.
-  - Publish standalone `SKILL.md` for Agent Skills marketplaces.
-- [ ] **Docker & Self-Hosting**
-  - Single-command `docker compose up` bundling VeraProse Web Studio + optional Ollama sidecar.
+- [x] **Optional Local Zero-Shot Neural Detectors & Watermark Forensics (`neural_detector.py`, `veraprose[ml]`)**
+  - Zero-dependency invisible Unicode watermark & mixed-script homoglyph detector + cleaner (`veraprose clean-watermarks`, `/api/watermarks`), plus KGW bigram green-list baseline.
+  - Optional zero-shot **Binoculars** (base/instruct cross-perplexity ratio) + **Fast-DetectGPT** (conditional probability curvature) via `veraprose audit --deep` when `veraprose[ml]` is installed.
+- [x] **Document Format & Markup-Safe Shielding (`markup.py`, `documents.py`)**
+  - Byte-for-byte locking of YAML frontmatter, Markdown fenced/inline code, tables, link URLs, LaTeX math (`$...$`, `$$...$$`, environments), and LaTeX citations (`\cite{}`, `\ref{}`, `\label{}`).
+  - Native `.txt`, `.md`, `.tex` support plus optional `.docx` and `.pdf` via `veraprose[docs]`.
+- [x] **Agent Ecosystem Distribution (`mcp_server.py`, `SKILL.md`)**
+  - Zero-dependency stdio **MCP Server (`veraprose-mcp` / `veraprose mcp`)** exposing `audit_prose`, `extract_facts`, `verify_facts`, `build_voice_profile`, and `naturalize_prose` for Claude Code, Cursor, Codex, and Windsurf.
+  - Standalone `SKILL.md` + `skills/veraprose/SKILL.md` for Agent Skills marketplaces.
+- [x] **Docker, Self-Hosting & GitHub Actions CI**
+  - Production `Dockerfile`, `docker-compose.yml` (with optional `--profile ollama` sidecar), and `.github/workflows/ci.yml` testing Python 3.10–3.12.
 
 ---
 

@@ -1,4 +1,4 @@
-"""Multi-pass Structure-First, Voice-Matched, Fact-Locked Rewriting Pipeline."""
+"""Multi-pass Structure-First, Markup-Safe, Voice-Matched, Fact-Locked Rewriting Pipeline."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from collections.abc import Callable
 
 from veraprose.analyzer import audit_text, compare_syntactic_skeleton
 from veraprose.fact_guard import extract_facts, verify_facts
+from veraprose.markup import ShieldedDocument, restore_markup, shield_markup
 from veraprose.models import (
     AuditReport,
     FactManifest,
@@ -14,6 +15,7 @@ from veraprose.models import (
     RewriteResult,
     VoiceProfile,
 )
+from veraprose.neural_detector import strip_invisible_watermarks
 from veraprose.providers import call_llm, resolve_model, run_local_clean
 from veraprose.voice import build_voice_profile
 
@@ -45,9 +47,10 @@ SYSTEM_PROMPT = """You are VeraProse, an expert human editor specializing in nat
 Non-negotiable rules:
 1. NEVER drop, alter, round, or invent numbers, percentages, currencies, dates, proper names, URLs, quotes, or academic citations.
 2. NEVER strengthen epistemic qualifiers: keep hedged claims hedged (e.g., do not change "an estimated 4.2%" to "4.2%" or "suggests" to "proves").
-3. NEVER use awkward thesaurus synonyms, broken grammar, or filler padding to disguise text.
-4. DO restructure monotonous sentence skeletons, vary sentence length organically, and strip AI clichés ("delve", "tapestry", "it's not just X, it's Y", "Furthermore,", "In today's fast-paced world", trailing "-ing" commentary).
-5. Output ONLY the rewritten prose — no preamble, no explanations, no markdown fences."""
+3. NEVER alter, drop, or translate placeholder tokens like [[VP_LOCK_0]], [[VP_LOCK_1]] — preserve them verbatim in their exact logical positions.
+4. NEVER use awkward thesaurus synonyms, broken grammar, or filler padding to disguise text.
+5. DO restructure monotonous sentence skeletons, vary sentence length organically, and strip AI clichés ("delve", "tapestry", "it's not just X, it's Y", "Furthermore,", "In today's fast-paced world", trailing "-ing" commentary).
+6. Output ONLY the rewritten prose — no preamble, no explanations, no markdown fences."""
 
 
 def _build_rewrite_prompt(
@@ -56,8 +59,15 @@ def _build_rewrite_prompt(
     audit: AuditReport,
     manifest: FactManifest,
     voice: VoiceProfile | None,
+    locked_tokens: list[str],
 ) -> str:
     sections: list[str] = [f"### Editing Mode: {mode}\n{MODE_INSTRUCTIONS[mode]}"]
+
+    if locked_tokens:
+        sections.append(
+            "### Protected Markup Placeholders (Keep Verbatim)\n"
+            + ", ".join(locked_tokens)
+        )
 
     if voice:
         excerpts_block = "\n".join(f'- "{ex}"' for ex in voice.sample_excerpts)
@@ -95,10 +105,16 @@ def _build_repair_prompt(
     original: str,
     candidate: str,
     missing_facts: list[str],
+    missing_locks: list[str],
     qualifier_notes: list[str],
     skeleton_too_close: bool,
 ) -> str:
     issues_lines: list[str] = []
+    if missing_locks:
+        issues_lines.append(
+            "Missing protected markup placeholder(s) that MUST be restored verbatim: "
+            + ", ".join(missing_locks)
+        )
     if missing_facts:
         issues_lines.append(
             "Missing or altered factual anchors that MUST be restored accurately: "
@@ -116,7 +132,7 @@ def _build_repair_prompt(
         "keeping the prose natural and returning ONLY the revised text.\n\n"
         "### Verification Issues to Fix\n- "
         + "\n- ".join(issues_lines)
-        + f"\n\n### Original Source (ground truth for facts)\n{original}"
+        + f"\n\n### Original Source (ground truth for facts and placeholders)\n{original}"
         + f"\n\n### Candidate Rewrite to Repair\n{candidate}"
     )
 
@@ -128,10 +144,20 @@ def run_pipeline(
     request: RewriteRequest,
     llm_fn: LLMCallable | None = None,
 ) -> RewriteResult:
-    """Execute the 3-pass VeraProse pipeline (Audit -> Structure Rewrite -> Fact Guard/Repair)."""
-    # Pass 1: Local audit + atomic fact extraction + voice profile resolution
+    """Execute the 3-pass VeraProse pipeline (Audit -> Markup Shield & Rewrite -> Fact Guard/Repair)."""
+    # Pass 1: Local audit + optional watermark cleaning + optional markup shielding
     audit_before = audit_text(request.text)
-    manifest = extract_facts(request.text)
+    working_source = (
+        strip_invisible_watermarks(request.text)
+        if request.clean_watermarks
+        else request.text
+    )
+
+    shielded: ShieldedDocument | None = (
+        shield_markup(working_source) if request.preserve_markup else None
+    )
+    prose_input = shielded.masked_text if shielded else working_source
+    manifest = extract_facts(prose_input)
 
     voice = request.voice_profile
     if voice is None and request.voice_samples:
@@ -140,10 +166,17 @@ def run_pipeline(
     warnings: list[str] = []
     repair_passes = 0
 
+    if audit_before.watermark_report and audit_before.watermark_report.has_hidden_artifacts:
+        if request.clean_watermarks:
+            warnings.append(
+                f"Cleaned {audit_before.watermark_report.invisible_char_count} hidden Unicode char(s) "
+                f"and {audit_before.watermark_report.homoglyph_word_count} homoglyph word(s)."
+            )
+
     # Pass 2: Rewriting
     if request.provider == "local-clean":
         resolved_model = resolve_model(request.provider, request.model)
-        rewritten = run_local_clean(request.text)
+        rewritten_masked = run_local_clean(prose_input)
         warnings.append(
             "Used 'local-clean' offline mode (safe pattern cleanup only). "
             "Connect Ollama or a BYOK model for full structural & voice-matched rewriting."
@@ -151,13 +184,14 @@ def run_pipeline(
     else:
         invoke = llm_fn or call_llm
         prompt = _build_rewrite_prompt(
-            text=request.text,
+            text=prose_input,
             mode=request.mode,
-            audit=audit_before,
+            audit=audit_text(prose_input, include_watermarks=False),
             manifest=manifest,
             voice=voice,
+            locked_tokens=list(shielded.tokens.keys()) if shielded else [],
         )
-        rewritten, resolved_model = invoke(
+        rewritten_masked, resolved_model = invoke(
             provider=request.provider,
             system_prompt=SYSTEM_PROMPT,
             user_prompt=prompt,
@@ -167,10 +201,13 @@ def run_pipeline(
             temperature=request.temperature,
         )
 
-        # Pass 3: Fact Guard + Syntactic Skeleton Check + Bounded Repair Loop
+        # Pass 3: Fact Guard + Markup Lock Check + Syntactic Skeleton Check + Bounded Repair Loop
         for _ in range(request.max_repair_passes):
-            fact_check = verify_facts(request.text, rewritten)
-            skel_check = compare_syntactic_skeleton(request.text, rewritten)
+            fact_check = verify_facts(prose_input, rewritten_masked)
+            skel_check = compare_syntactic_skeleton(prose_input, rewritten_masked)
+            missing_locks = (
+                restore_markup(rewritten_masked, shielded)[1] if shielded else []
+            )
 
             skeleton_too_close = (
                 request.mode != "minimal"
@@ -179,18 +216,19 @@ def run_pipeline(
                     or skel_check.function_word_skeleton_similarity > 0.65
                 )
             )
-            needs_repair = (not fact_check.passed) or skeleton_too_close
+            needs_repair = (not fact_check.passed) or bool(missing_locks) or skeleton_too_close
             if not needs_repair:
                 break
 
             repair_prompt = _build_repair_prompt(
-                original=request.text,
-                candidate=rewritten,
+                original=prose_input,
+                candidate=rewritten_masked,
                 missing_facts=[f.value for f in fact_check.dropped_facts],
+                missing_locks=missing_locks,
                 qualifier_notes=[w.message for w in fact_check.qualifier_warnings],
                 skeleton_too_close=skeleton_too_close,
             )
-            rewritten, resolved_model = invoke(
+            rewritten_masked, resolved_model = invoke(
                 provider=request.provider,
                 system_prompt=SYSTEM_PROMPT,
                 user_prompt=repair_prompt,
@@ -201,10 +239,21 @@ def run_pipeline(
             )
             repair_passes += 1
 
-    # Final verification metrics
+    # Restore protected Markdown/LaTeX blocks
+    missing_final_locks: list[str] = []
+    if shielded and shielded.locked_count > 0:
+        rewritten, missing_final_locks = restore_markup(rewritten_masked, shielded)
+        if missing_final_locks:
+            warnings.append(
+                f"Warning: {len(missing_final_locks)} protected markup block(s) could not be restored verbatim."
+            )
+    else:
+        rewritten = rewritten_masked
+
+    # Final verification metrics (measured on prose layer so code/LaTeX doesn't skew stylometry)
     audit_after = audit_text(rewritten)
-    fact_audit = verify_facts(request.text, rewritten)
-    skeleton_comparison = compare_syntactic_skeleton(request.text, rewritten)
+    fact_audit = verify_facts(prose_input, rewritten_masked)
+    skeleton_comparison = compare_syntactic_skeleton(prose_input, rewritten_masked)
 
     if not fact_audit.passed:
         warnings.append(
@@ -230,5 +279,6 @@ def run_pipeline(
         fact_audit=fact_audit,
         skeleton_comparison=skeleton_comparison,
         repair_passes=repair_passes,
+        locked_markup_blocks=shielded.locked_count if shielded else 0,
         warnings=warnings,
     )

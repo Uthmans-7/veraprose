@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "veraprose"
-version = "0.1.0"
-description = "Open-source, local-first AI writing naturalizer, personal voice matcher, atomic fact guard, and multi-signal stylometry auditor."
+version = "0.2.0"
+description = "Open-source, local-first AI writing naturalizer, personal voice matcher, atomic fact guard, markup shield, MCP server, and multi-signal auditor."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -16,6 +16,7 @@ keywords = [
     "stylometry",
     "fact-checking",
     "ollama",
+    "mcp",
     "writing-tools",
 ]
 classifiers = [
@@ -39,6 +40,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+docs = [
+    "python-docx>=1.1.0",
+    "pypdf>=4.2.0",
+]
+ml = [
+    "torch>=2.2.0",
+    "transformers>=4.44.0",
+]
 dev = [
     "pytest>=8.0.0",
     "ruff>=0.6.0",
@@ -46,6 +55,7 @@ dev = [
 
 [project.scripts]
 veraprose = "veraprose.cli:app"
+veraprose-mcp = "veraprose.mcp_server:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

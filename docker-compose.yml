@@ -1,0 +1,26 @@
+services:
+  veraprose:
+    build: .
+    container_name: veraprose-studio
+    ports:
+      - "8000:8000"
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+    volumes:
+      - veraprose_voices:/root/.veraprose
+    restart: unless-stopped
+
+  # Optional local LLM sidecar — start with: docker compose --profile ollama up
+  ollama:
+    image: ollama/ollama:latest
+    container_name: veraprose-ollama
+    profiles: ["ollama"]
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  veraprose_voices:
+  ollama_models:

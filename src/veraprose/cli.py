@@ -1,8 +1,7 @@
-"""Rich Typer CLI for VeraProse."""
+"""Rich Typer CLI for VeraProse (v0.2.0)."""
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 from typing import Optional
@@ -13,8 +12,10 @@ from rich.panel import Panel
 from rich.table import Table
 
 from veraprose.analyzer import audit_text
+from veraprose.documents import read_document, write_document
 from veraprose.fact_guard import extract_facts, verify_facts
 from veraprose.models import RewriteMode, RewriteRequest
+from veraprose.neural_detector import analyze_watermarks, strip_invisible_watermarks
 from veraprose.pipeline import run_pipeline
 from veraprose.providers import list_providers
 from veraprose.voice import (
@@ -37,7 +38,7 @@ console = Console()
 
 def _read_text_arg(text: Optional[str], file: Optional[Path]) -> str:
     if file is not None:
-        return file.read_text(encoding="utf-8")
+        return read_document(file)
     if text is not None:
         return text
     if not sys.stdin.isatty():
@@ -48,12 +49,17 @@ def _read_text_arg(text: Optional[str], file: Optional[Path]) -> str:
 @app.command()
 def audit(
     text: Optional[str] = typer.Option(None, "--text", "-t", help="Text to audit."),
-    file: Optional[Path] = typer.Option(None, "--file", "-f", exists=True, help="Path to text/markdown file."),
+    file: Optional[Path] = typer.Option(
+        None, "--file", "-f", exists=True, help="Path to .txt, .md, .tex, .docx, or .pdf file."
+    ),
+    deep: bool = typer.Option(
+        False, "--deep", help="Run optional local neural detectors (Binoculars + Fast-DetectGPT) if veraprose[ml] is installed."
+    ),
     as_json: bool = typer.Option(False, "--json", help="Emit raw JSON output."),
 ) -> None:
-    """Audit text locally for AI clichés, burstiness, readability, and sliding-window risk."""
+    """Audit text locally for AI clichés, burstiness, readability, watermarks, and optional neural signals."""
     content = _read_text_arg(text, file)
-    report = audit_text(content)
+    report = audit_text(content, include_watermarks=True, include_neural=deep)
     if as_json:
         typer.echo(report.model_dump_json(indent=2))
         return
@@ -64,13 +70,38 @@ def audit(
         else "dark_orange" if report.risk_band == "elevated"
         else "red"
     )
+    wm = report.watermark_report
+    wm_line = ""
+    if wm:
+        wm_status = (
+            f"[red]{wm.invisible_char_count} hidden chars, {wm.homoglyph_word_count} homoglyphs[/red]"
+            if wm.has_hidden_artifacts
+            else "[green]Clean[/green]"
+        )
+        wm_line = f"\nWatermarks: {wm_status}  |  KGW Bigram Z-Score: {wm.kgw_baseline_z_score}"
+
+    neural_line = ""
+    if report.neural_signals:
+        from rich.markup import escape as rich_escape
+
+        ns = report.neural_signals
+        if ns.available:
+            neural_line = (
+                f"\nNeural ({ns.verdict.upper()}): Binoculars={ns.binoculars_score}  |  "
+                f"Fast-DetectGPT Z={ns.fast_detectgpt_z}"
+            )
+        else:
+            neural_line = f"\nNeural: [yellow]{rich_escape(ns.message)}[/yellow]"
+
     console.print(
         Panel(
             f"[bold {color}]AI-Tell Risk Score: {report.overall_risk_score:.1f} / 100 ({report.risk_band.upper()})[/bold {color}]\n"
             f"Words: {report.metrics.word_count}  |  Sentences: {report.metrics.sentence_count}  |  "
             f"Avg Len: {report.metrics.avg_sentence_length}  |  Burstiness CV: {report.metrics.burstiness_cv}\n"
             f"Flesch Ease: {report.metrics.flesch_reading_ease}  |  FK Grade: {report.metrics.flesch_kincaid_grade}  |  "
-            f"Clichés: {report.metrics.cliche_count}  |  Passive: {report.metrics.passive_voice_ratio:.0%}",
+            f"Clichés: {report.metrics.cliche_count}  |  Passive: {report.metrics.passive_voice_ratio:.0%}"
+            + wm_line
+            + neural_line,
             title="VeraProse Local Audit",
         )
     )
@@ -91,6 +122,25 @@ def audit(
             console.print(f"  • {rec}")
 
 
+@app.command("clean-watermarks")
+def clean_watermarks_cmd(
+    text: Optional[str] = typer.Option(None, "--text", "-t", help="Text to clean."),
+    file: Optional[Path] = typer.Option(None, "--file", "-f", exists=True, help="Input file."),
+    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Optional output file."),
+) -> None:
+    """Detect and strip invisible Unicode watermarks and mixed-script homoglyphs offline."""
+    content = _read_text_arg(text, file)
+    wm = analyze_watermarks(content)
+    cleaned = strip_invisible_watermarks(content)
+    if output is not None:
+        write_document(output, cleaned)
+        console.print(
+            f"Cleaned {wm.invisible_char_count} hidden char(s) and {wm.homoglyph_word_count} homoglyph word(s) → {output}"
+        )
+    else:
+        typer.echo(cleaned)
+
+
 @app.command()
 def facts(
     text: Optional[str] = typer.Option(None, "--text", "-t", help="Source text."),
@@ -103,7 +153,7 @@ def facts(
     """Extract atomic factual anchors or verify a rewrite against the original source."""
     source = _read_text_arg(text, file)
     if verify_file is not None:
-        candidate = verify_file.read_text(encoding="utf-8")
+        candidate = read_document(verify_file)
         report = verify_facts(source, candidate)
         if as_json:
             typer.echo(report.model_dump_json(indent=2))
@@ -139,7 +189,7 @@ def voice_create(
     files: list[Path] = typer.Argument(..., exists=True, help="One or more writing sample files."),
 ) -> None:
     """Extract and save a personal voice profile from your own writing samples."""
-    samples = [p.read_text(encoding="utf-8") for p in files]
+    samples = [read_document(p) for p in files]
     profile = build_voice_profile(name, samples)
     saved_path = save_voice_profile(profile)
     console.print(
@@ -192,7 +242,9 @@ def providers() -> None:
 @app.command()
 def rewrite(
     text: Optional[str] = typer.Option(None, "--text", "-t", help="Draft text to rewrite."),
-    file: Optional[Path] = typer.Option(None, "--file", "-f", exists=True, help="Input file path."),
+    file: Optional[Path] = typer.Option(
+        None, "--file", "-f", exists=True, help="Input file (.txt, .md, .tex, .docx, .pdf)."
+    ),
     output: Optional[Path] = typer.Option(None, "--output", "-o", help="Write rewritten text to file."),
     provider: str = typer.Option("local-clean", "--provider", "-p", help="Provider ID (local-clean, ollama, openai, anthropic, gemini, groq, openrouter)."),
     model: Optional[str] = typer.Option(None, "--model", "-m", help="Override default model for provider."),
@@ -201,9 +253,10 @@ def rewrite(
     api_key: Optional[str] = typer.Option(None, "--api-key", help="Optional BYOK API key."),
     base_url: Optional[str] = typer.Option(None, "--base-url", help="Optional custom provider URL."),
     repair_passes: int = typer.Option(1, "--repair-passes", min=0, max=3, help="Max Fact Guard auto-repair passes."),
+    preserve_markup: bool = typer.Option(True, "--preserve-markup/--no-preserve-markup", help="Lock Markdown code blocks/tables and LaTeX math/citations untouched."),
     as_json: bool = typer.Option(False, "--json", help="Emit full JSON result."),
 ) -> None:
-    """Run the 3-pass Structure-First, Fact-Locked VeraProse rewriting pipeline."""
+    """Run the 3-pass Structure-First, Markup-Safe, Fact-Locked VeraProse rewriting pipeline."""
     content = _read_text_arg(text, file)
     voice_profile = load_voice_profile(voice) if voice else None
 
@@ -216,11 +269,12 @@ def rewrite(
         mode=mode,
         voice_profile=voice_profile,
         max_repair_passes=repair_passes,
+        preserve_markup=preserve_markup,
     )
     result = run_pipeline(req)
 
     if output is not None:
-        output.write_text(result.rewritten, encoding="utf-8")
+        write_document(output, result.rewritten)
 
     if as_json:
         typer.echo(result.model_dump_json(indent=2))
@@ -231,10 +285,19 @@ def rewrite(
         f"[bold]AI-Tell Risk:[/bold] {result.audit_before.overall_risk_score:.1f} → {result.audit_after.overall_risk_score:.1f}  |  "
         f"[bold]Fact Fidelity:[/bold] {result.fact_audit.fidelity_score:.1f}/100 ({'PASS' if result.fact_audit.passed else 'CHECK'})  |  "
         f"[bold]Skeleton Sim:[/bold] {result.skeleton_comparison.function_word_skeleton_similarity:.2f}  |  "
+        f"[bold]Locked Markup:[/bold] {result.locked_markup_blocks}  |  "
         f"[bold]Repairs:[/bold] {result.repair_passes}"
     )
     for w in result.warnings:
         console.print(f"[yellow]Note:[/yellow] {w}")
+
+
+@app.command()
+def mcp() -> None:
+    """Start the VeraProse stdio MCP server for Claude Code, Cursor, Codex, and Windsurf."""
+    from veraprose.mcp_server import main as mcp_main
+
+    mcp_main()
 
 
 @app.command()

@@ -63,6 +63,37 @@ class StylometryMetrics(BaseModel):
     contraction_rate: float
 
 
+class WatermarkFinding(BaseModel):
+    """A detected invisible Unicode character or mixed-script homoglyph artifact."""
+
+    kind: str
+    codepoint: str
+    label: str
+    count: int
+
+
+class WatermarkReport(BaseModel):
+    """Zero-dependency watermark & invisible artifact forensics report."""
+
+    has_hidden_artifacts: bool = False
+    invisible_char_count: int = 0
+    homoglyph_word_count: int = 0
+    kgw_baseline_z_score: float = 0.0
+    findings: list[WatermarkFinding] = Field(default_factory=list)
+
+
+class NeuralDetectorReport(BaseModel):
+    """Optional zero-shot Binoculars & Fast-DetectGPT local neural scoring report."""
+
+    available: bool = False
+    observer_model: str = "Qwen/Qwen2.5-0.5B"
+    performer_model: str = "Qwen/Qwen2.5-0.5B-Instruct"
+    binoculars_score: float | None = None
+    fast_detectgpt_z: float | None = None
+    verdict: Literal["human-like", "mixed", "ai-like", "unavailable"] = "unavailable"
+    message: str = ""
+
+
 class AuditReport(BaseModel):
     """Full local multi-signal audit of an input text."""
 
@@ -72,6 +103,8 @@ class AuditReport(BaseModel):
     flagged_spans: list[FlaggedSpan] = Field(default_factory=list)
     window_scores: list[WindowScore] = Field(default_factory=list)
     recommendations: list[str] = Field(default_factory=list)
+    watermark_report: WatermarkReport | None = None
+    neural_signals: NeuralDetectorReport | None = None
 
 
 class FactItem(BaseModel):
@@ -153,6 +186,8 @@ class RewriteRequest(BaseModel):
     voice_samples: list[str] = Field(default_factory=list)
     max_repair_passes: int = Field(default=1, ge=0, le=3)
     temperature: float = Field(default=0.7, ge=0.0, le=1.5)
+    preserve_markup: bool = True
+    clean_watermarks: bool = True
 
 
 class RewriteResult(BaseModel):
@@ -168,4 +203,5 @@ class RewriteResult(BaseModel):
     fact_audit: FactAuditReport
     skeleton_comparison: SkeletonComparison
     repair_passes: int = 0
+    locked_markup_blocks: int = 0
     warnings: list[str] = Field(default_factory=list)

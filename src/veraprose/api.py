@@ -48,6 +48,7 @@ app.add_middleware(
 
 class TextPayload(BaseModel):
     text: str = Field(min_length=1)
+    include_neural: bool = False
 
 
 class VerifyFactsPayload(BaseModel):
@@ -82,7 +83,22 @@ def get_providers() -> dict[str, Any]:
 
 @app.post("/api/audit", response_model=AuditReport)
 def api_audit(payload: TextPayload) -> AuditReport:
-    return audit_text(payload.text)
+    return audit_text(
+        payload.text,
+        include_watermarks=True,
+        include_neural=payload.include_neural,
+    )
+
+
+@app.post("/api/watermarks")
+def api_watermarks(payload: TextPayload) -> dict[str, Any]:
+    from veraprose.neural_detector import analyze_watermarks, strip_invisible_watermarks
+
+    report = analyze_watermarks(payload.text)
+    return {
+        "report": report.model_dump(),
+        "cleaned_text": strip_invisible_watermarks(payload.text),
+    }
 
 
 @app.post("/api/facts", response_model=FactManifest)

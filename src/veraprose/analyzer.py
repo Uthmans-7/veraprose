@@ -459,11 +459,21 @@ def _risk_band(score: float) -> RiskBand:
     return "high"
 
 
-def audit_text(text: str, window_size: int = 4) -> AuditReport:
-    """Run a full local multi-signal stylometric & sliding-window AI audit."""
+def audit_text(
+    text: str,
+    window_size: int = 4,
+    include_watermarks: bool = True,
+    include_neural: bool = False,
+) -> AuditReport:
+    """Run a full local multi-signal stylometric, watermark, and optional neural AI audit."""
+    from veraprose.neural_detector import analyze_watermarks, run_neural_detectors
+
     spans = find_flagged_spans(text)
     metrics = compute_stylometry(text, spans)
     overall_score = _score_segment(text)
+
+    watermark_report = analyze_watermarks(text) if include_watermarks else None
+    neural_signals = run_neural_detectors(text) if include_neural else None
 
     sentences = split_sentences(text)
     windows: list[WindowScore] = []
@@ -492,6 +502,11 @@ def audit_text(text: str, window_size: int = 4) -> AuditReport:
                 )
 
     recommendations: list[str] = []
+    if watermark_report and watermark_report.has_hidden_artifacts:
+        recommendations.append(
+            f"Strip {watermark_report.invisible_char_count} hidden Unicode character(s) and "
+            f"{watermark_report.homoglyph_word_count} homoglyph word(s) detected by watermark forensics."
+        )
     if metrics.cliche_count > 0:
         recommendations.append(
             f"Replace {metrics.cliche_count} flagged AI-typical phrase(s)/cliché(s) with concrete domain language."
@@ -528,6 +543,8 @@ def audit_text(text: str, window_size: int = 4) -> AuditReport:
         flagged_spans=spans,
         window_scores=windows,
         recommendations=recommendations,
+        watermark_report=watermark_report,
+        neural_signals=neural_signals,
     )
 
 

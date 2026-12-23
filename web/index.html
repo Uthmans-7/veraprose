@@ -390,6 +390,12 @@
       $("mRiskSub").textContent = `${audit.risk_band.toUpperCase()} · ${audit.flagged_spans.length} tells flagged`;
 
       $("mBurst").textContent = audit.metrics.burstiness_cv.toFixed(2);
+      if (audit.watermark_report) {
+        const wm = audit.watermark_report;
+        $("mWmSub").textContent = wm.has_hidden_artifacts
+          ? `Watermarks: ${wm.invisible_char_count} hidden, ${wm.homoglyph_word_count} homoglyphs`
+          : `Watermarks: Clean · Target CV 0.42–0.70`;
+      }
       renderHeatmap(text, audit.flagged_spans);
 
       if (facts.items && facts.items.length) {
@@ -416,10 +422,11 @@
           model: $("model").value.trim() || null,
           api_key: $("apiKey").value.trim() || null,
           voice_samples: voiceSample ? [voiceSample] : [],
+          preserve_markup: $("preserveMarkup").checked,
         };
         const res = await fetch("/api/rewrite", {
           method: "POST",
-          headers: {"Content-Type": "application/json"},
+          headers: {"Content-Type":"application/json"},
           body: JSON.stringify(body),
         });
         const data = await res.json();
@@ -442,6 +449,7 @@
 
         $("mBurst").textContent = `${data.audit_before.metrics.burstiness_cv.toFixed(2)} → ${data.audit_after.metrics.burstiness_cv.toFixed(2)}`;
         $("mSkel").textContent = data.skeleton_comparison.function_word_skeleton_similarity.toFixed(2);
+        $("mSkelSub").textContent = `Locked markup blocks: ${data.locked_markup_blocks || 0}`;
 
         const droppedSet = new Set(fa.dropped_facts.map((d) => `${d.kind}:${d.normalized}`));
         const factsRes = await fetch("/api/facts", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ text }) });
