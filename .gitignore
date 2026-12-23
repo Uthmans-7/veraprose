@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment & secrets
+.env
+.env.local
+*.key
+
+# Voice profiles / local user data
+.veraprose/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
