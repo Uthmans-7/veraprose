@@ -101,7 +101,7 @@ _OFFLINE_SAFE_SUBS: list[tuple[re.Pattern[str], str]] = [
     ),
     (
         re.compile(
-            r"\s*(?:I hope this helps!?|Let me know if you(?:'d| would) like[^.!?\n]*[.!?]?|Feel free to ask[^.!?\n]*[.!?]?)\s*$",
+            r"(?:\s*(?:Please\s+)?(?:I hope this helps!?|Let me know if you(?:'d| would) like[^.!?\n]*[.!?]?|Feel free to ask[^.!?\n]*[.!?]?))+\s*$",
             re.IGNORECASE | re.MULTILINE,
         ),
         "",
@@ -109,7 +109,7 @@ _OFFLINE_SAFE_SUBS: list[tuple[re.Pattern[str], str]] = [
     # Trim throat-clearing wind-ups while preserving capitalization via callback later
     (
         re.compile(
-            r"\b(?:In today'?s (?:fast-paced|digital|modern|ever-evolving) (?:world|landscape|era|age),\s*)",
+            r"\b(?:In today'?s (?:(?:fast-paced|digital|modern|ever-evolving|rapidly changing|connected)[\s-]+){1,2}(?:world|landscape|era|age),\s*)",
             re.IGNORECASE,
         ),
         "",
@@ -138,6 +138,7 @@ _OFFLINE_SAFE_SUBS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bserves as a\b", re.IGNORECASE), "is a"),
     (re.compile(r"\bserves as the\b", re.IGNORECASE), "is the"),
     (re.compile(r"\bplays a (?:crucial|vital|pivotal) role in\b", re.IGNORECASE), "is central to"),
+    (re.compile(r"\bplay a (?:crucial|vital|pivotal) role in\b", re.IGNORECASE), "are central to"),
     (re.compile(r"\bstands as a testament to\b", re.IGNORECASE), "reflects"),
     (re.compile(r"\ba testament to\b", re.IGNORECASE), "evidence of"),
     (re.compile(r"\bcommences\b", re.IGNORECASE), "starts"),

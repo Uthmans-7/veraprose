@@ -38,3 +38,12 @@ def test_verify_facts_flags_dropped_numbers_citations_and_qualifier_strengthenin
     assert len(report.dropped_facts) >= 4
     assert len(report.qualifier_warnings) >= 1
     assert report.fidelity_score < 50.0
+
+
+def test_narrative_citation_extraction_and_verification() -> None:
+    text = "According to Smith et al. (2024), latency fell by 14.5%."
+    manifest = extract_facts(text)
+    citations = [i.value for i in manifest.items if i.kind == "citation"]
+    assert citations == ["Smith et al. (2024)"]
+    assert verify_facts(text, "Smith et al. (2024) found a 14.5% drop in latency.").passed is True
+    assert verify_facts(text, "A recent paper found a 14.5% drop in latency.").passed is False

@@ -12,6 +12,9 @@ _BRACKET_CITATION_RE = re.compile(r"\[\d+(?:\s*[-–,]\s*\d+)*\]")
 _AUTHOR_YEAR_CITATION_RE = re.compile(
     r"\([A-Z][A-Za-z'-]+(?:\s+(?:et\s+al\.|&\s+[A-Z][A-Za-z'-]+|and\s+[A-Z][A-Za-z'-]+))?,\s*(?:19|20)\d{2}[a-z]?(?:;\s*[A-Z][A-Za-z'-]+(?:\s+et\s+al\.)?,\s*(?:19|20)\d{2}[a-z]?)*\)"
 )
+_NARRATIVE_CITATION_RE = re.compile(
+    r"\b[A-Z][A-Za-z'-]+(?:\s+(?:et\s+al\.|&\s+[A-Z][A-Za-z'-]+|and\s+[A-Z][A-Za-z'-]+))\s*\((?:19|20)\d{2}[a-z]?\)"
+)
 _QUOTE_RE = re.compile(r'["“]([^"”\n]{6,180})["”]')
 _CURRENCY_RE = re.compile(
     r"(?:[$€£¥₹]\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:thousand|million|billion|trillion|k|M|B))?)"
@@ -103,6 +106,9 @@ def extract_facts(text: str) -> FactManifest:
     for m in _AUTHOR_YEAR_CITATION_RE.finditer(text):
         _add("citation", m.group(0), re.sub(r"\s+", " ", m.group(0).lower()), m.start(), m.end())
 
+    for m in _NARRATIVE_CITATION_RE.finditer(text):
+        _add("citation", m.group(0), re.sub(r"\s+", " ", m.group(0).lower()), m.start(), m.end())
+
     for m in _BRACKET_CITATION_RE.finditer(text):
         _add("citation", m.group(0), re.sub(r"\s+", "", m.group(0)), m.start(), m.end())
 
@@ -176,8 +182,8 @@ def verify_facts(original: str, rewritten: str) -> FactAuditReport:
             if item.value.startswith("["):
                 found = item.normalized in rew_compact
             else:
-                # For (Smith et al., 2024), check both author surname and year exist
-                surname_m = re.search(r"\(([A-Za-z'-]+)", item.value)
+                # For (Smith et al., 2024) or Smith et al. (2024), verify author surname + year
+                surname_m = re.search(r"([A-Za-z'-]+)", item.value)
                 year_m = re.search(r"(?:19|20)\d{2}", item.value)
                 found = bool(
                     surname_m
