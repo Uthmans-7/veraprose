@@ -1,0 +1,324 @@
+"""Pluggable LLM provider adapters + safe zero-API offline deterministic cleaner."""
+
+from __future__ import annotations
+
+import os
+import re
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+
+
+@dataclass(frozen=True)
+class ProviderSpec:
+    id: str
+    label: str
+    default_model: str
+    env_var: str | None
+    default_base_url: str | None
+    local: bool
+
+
+PROVIDERS: dict[str, ProviderSpec] = {
+    "local-clean": ProviderSpec(
+        id="local-clean",
+        label="Local Clean (100% Offline, No LLM)",
+        default_model="deterministic-v1",
+        env_var=None,
+        default_base_url=None,
+        local=True,
+    ),
+    "ollama": ProviderSpec(
+        id="ollama",
+        label="Ollama (Local LLM / GGUF)",
+        default_model="gemma3:4b",
+        env_var=None,
+        default_base_url="http://localhost:11434",
+        local=True,
+    ),
+    "openai": ProviderSpec(
+        id="openai",
+        label="OpenAI (BYOK)",
+        default_model="gpt-4o-mini",
+        env_var="OPENAI_API_KEY",
+        default_base_url="https://api.openai.com/v1",
+        local=False,
+    ),
+    "anthropic": ProviderSpec(
+        id="anthropic",
+        label="Anthropic Claude (BYOK)",
+        default_model="claude-sonnet-4-20250514",
+        env_var="ANTHROPIC_API_KEY",
+        default_base_url="https://api.anthropic.com",
+        local=False,
+    ),
+    "gemini": ProviderSpec(
+        id="gemini",
+        label="Google Gemini (BYOK)",
+        default_model="gemini-2.5-flash",
+        env_var="GEMINI_API_KEY",
+        default_base_url="https://generativelanguage.googleapis.com",
+        local=False,
+    ),
+    "groq": ProviderSpec(
+        id="groq",
+        label="Groq (BYOK)",
+        default_model="llama-3.3-70b-versatile",
+        env_var="GROQ_API_KEY",
+        default_base_url="https://api.groq.com/openai/v1",
+        local=False,
+    ),
+    "openrouter": ProviderSpec(
+        id="openrouter",
+        label="OpenRouter (BYOK)",
+        default_model="google/gemini-2.5-flash",
+        env_var="OPENROUTER_API_KEY",
+        default_base_url="https://openrouter.ai/api/v1",
+        local=False,
+    ),
+    "openai-compatible": ProviderSpec(
+        id="openai-compatible",
+        label="OpenAI-Compatible (vLLM / LM Studio / DeepSeek)",
+        default_model="local-model",
+        env_var="OPENAI_COMPAT_API_KEY",
+        default_base_url="http://localhost:8000/v1",
+        local=True,
+    ),
+}
+
+
+# Safe, meaning-preserving, grammar-safe deterministic cleanup rules for offline `local-clean` mode.
+# Intentionally avoids aggressive blind synonym swaps that produce "word salad".
+_OFFLINE_SAFE_SUBS: list[tuple[re.Pattern[str], str]] = [
+    # Remove conversational chatbot residue at start/end of paragraphs
+    (
+        re.compile(
+            r"^\s*(?:Great question!|Certainly!|Sure thing!|Of course!|Here(?:'s| is) (?:a|the)[^.\n]*:)\s*",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+        "",
+    ),
+    (
+        re.compile(
+            r"\s*(?:I hope this helps!?|Let me know if you(?:'d| would) like[^.!?\n]*[.!?]?|Feel free to ask[^.!?\n]*[.!?]?)\s*$",
+            re.IGNORECASE | re.MULTILINE,
+        ),
+        "",
+    ),
+    # Trim throat-clearing wind-ups while preserving capitalization via callback later
+    (
+        re.compile(
+            r"\b(?:In today'?s (?:fast-paced|digital|modern|ever-evolving) (?:world|landscape|era|age),\s*)",
+            re.IGNORECASE,
+        ),
+        "",
+    ),
+    (
+        re.compile(
+            r"\b(?:It is (?:important|worth|crucial|essential) to note that\s+|It should be noted that\s+)",
+            re.IGNORECASE,
+        ),
+        "",
+    ),
+    # Stacked qualifiers -> single qualifier
+    (re.compile(r"\bcould potentially\b", re.IGNORECASE), "could"),
+    (re.compile(r"\bmay possibly\b", re.IGNORECASE), "may"),
+    (re.compile(r"\bmight perhaps\b", re.IGNORECASE), "might"),
+    # Safe, idiomatic plain-English verb/phrase substitutions (grammar-preserving)
+    (re.compile(r"\bdelve into\b", re.IGNORECASE), "examine"),
+    (re.compile(r"\bdelves into\b", re.IGNORECASE), "examines"),
+    (re.compile(r"\bdelving into\b", re.IGNORECASE), "examining"),
+    (re.compile(r"\butilizes\b", re.IGNORECASE), "uses"),
+    (re.compile(r"\butilize\b", re.IGNORECASE), "use"),
+    (re.compile(r"\butilizing\b", re.IGNORECASE), "using"),
+    (re.compile(r"\butilized\b", re.IGNORECASE), "used"),
+    (re.compile(r"\bfacilitates the\b", re.IGNORECASE), "supports"),
+    (re.compile(r"\bfacilitate the\b", re.IGNORECASE), "support"),
+    (re.compile(r"\bserves as a\b", re.IGNORECASE), "is a"),
+    (re.compile(r"\bserves as the\b", re.IGNORECASE), "is the"),
+    (re.compile(r"\bplays a (?:crucial|vital|pivotal) role in\b", re.IGNORECASE), "is central to"),
+    (re.compile(r"\bstands as a testament to\b", re.IGNORECASE), "reflects"),
+    (re.compile(r"\ba testament to\b", re.IGNORECASE), "evidence of"),
+    (re.compile(r"\bcommences\b", re.IGNORECASE), "starts"),
+    (re.compile(r"\bcommence\b", re.IGNORECASE), "start"),
+    (re.compile(r"\bin order to\b", re.IGNORECASE), "to"),
+    (re.compile(r"\bdue to the fact that\b", re.IGNORECASE), "because"),
+    (re.compile(r"\bFurthermore,\s+", re.IGNORECASE), "Also, "),
+    (re.compile(r"\bMoreover,\s+", re.IGNORECASE), ""),
+    (re.compile(r"\bAdditionally,\s+", re.IGNORECASE), ""),
+    (re.compile(r"\bIn conclusion,\s+", re.IGNORECASE), ""),
+    # Curly quotes -> straight quotes
+    (re.compile(r"[“”]"), '"'),
+    (re.compile(r"[‘’]"), "'"),
+]
+
+
+def _preserve_case_sub(pattern: re.Pattern[str], replacement: str, text: str) -> str:
+    def _repl(match: re.Match[str]) -> str:
+        if not replacement:
+            return ""
+        src = match.group(0)
+        if src and src[0].isupper() and replacement[0].islower():
+            return replacement[0].upper() + replacement[1:]
+        return replacement
+
+    return pattern.sub(_repl, text)
+
+
+def _fix_sentence_starts(text: str) -> str:
+    """Ensure every paragraph and sentence starts with a capital letter after removals."""
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    text = re.sub(r"([.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), text)
+    lines = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped and stripped[0].islower():
+            stripped = stripped[0].upper() + stripped[1:]
+        lines.append(stripped)
+    return "\n".join(lines).strip()
+
+
+def run_local_clean(text: str) -> str:
+    """Run safe, deterministic, zero-dependency cleanup of obvious AI tells."""
+    out = text
+    for pat, repl in _OFFLINE_SAFE_SUBS:
+        out = _preserve_case_sub(pat, repl, out)
+    # Replace excessive em-dashes (>1 in text) with clean commas/parentheses where safe
+    if out.count("—") >= 2:
+        out = re.sub(r"\s*—\s*([^—.!?\n]{3,60})\s*—\s*", r" (\1) ", out, count=2)
+    return _fix_sentence_starts(out)
+
+
+def list_providers() -> list[dict[str, Any]]:
+    """Return metadata for all supported providers (never exposing secret values)."""
+    rows = []
+    for spec in PROVIDERS.values():
+        rows.append(
+            {
+                "id": spec.id,
+                "label": spec.label,
+                "default_model": spec.default_model,
+                "local": spec.local,
+                "env_var": spec.env_var,
+                "configured": True
+                if spec.local
+                else bool(spec.env_var and os.environ.get(spec.env_var)),
+            }
+        )
+    return rows
+
+
+def resolve_model(provider: str, model: str | None) -> str:
+    spec = PROVIDERS.get(provider)
+    if not spec:
+        raise ValueError(
+            f"Unsupported provider '{provider}'. Choose one of: {', '.join(PROVIDERS)}"
+        )
+    return model or spec.default_model
+
+
+def call_llm(
+    *,
+    provider: str,
+    system_prompt: str,
+    user_prompt: str,
+    model: str | None = None,
+    api_key: str | None = None,
+    base_url: str | None = None,
+    temperature: float = 0.7,
+    timeout: float = 90.0,
+) -> tuple[str, str]:
+    """Call the configured LLM provider and return (response_text, resolved_model)."""
+    spec = PROVIDERS.get(provider)
+    if not spec:
+        raise ValueError(
+            f"Unsupported provider '{provider}'. Choose one of: {', '.join(PROVIDERS)}"
+        )
+    resolved_model = model or spec.default_model
+
+    if provider == "local-clean":
+        raise RuntimeError("local-clean does not invoke call_llm directly.")
+
+    resolved_key = api_key or (os.environ.get(spec.env_var) if spec.env_var else None)
+    resolved_url = (base_url or spec.default_base_url or "").rstrip("/")
+
+    if not spec.local and not resolved_key:
+        raise ValueError(
+            f"Provider '{provider}' requires an API key via --api-key or {spec.env_var}."
+        )
+
+    with httpx.Client(timeout=timeout) as client:
+        if provider == "ollama":
+            resp = client.post(
+                f"{resolved_url}/api/chat",
+                json={
+                    "model": resolved_model,
+                    "stream": False,
+                    "options": {"temperature": temperature},
+                    "messages": [
+                        {"role": "system", "content": system_prompt},
+                        {"role": "user", "content": user_prompt},
+                    ],
+                },
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            return data["message"]["content"].strip(), resolved_model
+
+        if provider == "anthropic":
+            resp = client.post(
+                f"{resolved_url}/v1/messages",
+                headers={
+                    "x-api-key": resolved_key or "",
+                    "anthropic-version": "2023-06-01",
+                    "content-type": "application/json",
+                },
+                json={
+                    "model": resolved_model,
+                    "max_tokens": 4096,
+                    "temperature": temperature,
+                    "system": system_prompt,
+                    "messages": [{"role": "user", "content": user_prompt}],
+                },
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            blocks = [b["text"] for b in data.get("content", []) if b.get("type") == "text"]
+            return "\n".join(blocks).strip(), resolved_model
+
+        if provider == "gemini":
+            resp = client.post(
+                f"{resolved_url}/v1beta/models/{resolved_model}:generateContent",
+                params={"key": resolved_key},
+                json={
+                    "systemInstruction": {"parts": [{"text": system_prompt}]},
+                    "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+                    "generationConfig": {"temperature": temperature},
+                },
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            parts = data["candidates"][0]["content"]["parts"]
+            text = "".join(p.get("text", "") for p in parts).strip()
+            return text, resolved_model
+
+        # OpenAI, Groq, OpenRouter, and OpenAI-compatible endpoints
+        headers = {"Content-Type": "application/json"}
+        if resolved_key:
+            headers["Authorization"] = f"Bearer {resolved_key}"
+        resp = client.post(
+            f"{resolved_url}/chat/completions",
+            headers=headers,
+            json={
+                "model": resolved_model,
+                "temperature": temperature,
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+            },
+        )
+        resp.raise_for_status()
+        data = resp.json()
+        return data["choices"][0]["message"]["content"].strip(), resolved_model

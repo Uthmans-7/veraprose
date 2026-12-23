@@ -1,0 +1,234 @@
+"""Multi-pass Structure-First, Voice-Matched, Fact-Locked Rewriting Pipeline."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from veraprose.analyzer import audit_text, compare_syntactic_skeleton
+from veraprose.fact_guard import extract_facts, verify_facts
+from veraprose.models import (
+    AuditReport,
+    FactManifest,
+    RewriteMode,
+    RewriteRequest,
+    RewriteResult,
+    VoiceProfile,
+)
+from veraprose.providers import call_llm, resolve_model, run_local_clean
+from veraprose.voice import build_voice_profile
+
+MODE_INSTRUCTIONS: dict[RewriteMode, str] = {
+    "balanced": (
+        "Rewrite the prose so it reads clearly, naturally, and directly like a skilled human writer. "
+        "Change sentence architecture and rhythm rather than swapping words in place. Keep total length within ±15% of the source."
+    ),
+    "structural": (
+        "Perform a deep structure-first rewrite: reorganize how points flow within paragraphs, merge overly choppy clauses, "
+        "split monotonous sentences, and rebuild sentence openings from scratch while preserving every single fact."
+    ),
+    "academic": (
+        "Maintain an objective, scholarly tone appropriate for peer-reviewed or university writing. "
+        "Eliminate AI clichés, inflated phrasing, and formulaic transitions, while keeping terminology, citations, and hedged claims exact."
+    ),
+    "casual": (
+        "Use natural, conversational, everyday prose with clear rhythm and contractions where appropriate. "
+        "Cut stiff corporate or essay-like phrasing without dropping factual precision."
+    ),
+    "minimal": (
+        "Make targeted, surgical copyedits only to the flagged robotic phrases, transitions, and stiff constructions. "
+        "Leave already-natural sentences untouched."
+    ),
+}
+
+SYSTEM_PROMPT = """You are VeraProse, an expert human editor specializing in natural prose, personal voice matching, and strict factual fidelity.
+
+Non-negotiable rules:
+1. NEVER drop, alter, round, or invent numbers, percentages, currencies, dates, proper names, URLs, quotes, or academic citations.
+2. NEVER strengthen epistemic qualifiers: keep hedged claims hedged (e.g., do not change "an estimated 4.2%" to "4.2%" or "suggests" to "proves").
+3. NEVER use awkward thesaurus synonyms, broken grammar, or filler padding to disguise text.
+4. DO restructure monotonous sentence skeletons, vary sentence length organically, and strip AI clichés ("delve", "tapestry", "it's not just X, it's Y", "Furthermore,", "In today's fast-paced world", trailing "-ing" commentary).
+5. Output ONLY the rewritten prose — no preamble, no explanations, no markdown fences."""
+
+
+def _build_rewrite_prompt(
+    text: str,
+    mode: RewriteMode,
+    audit: AuditReport,
+    manifest: FactManifest,
+    voice: VoiceProfile | None,
+) -> str:
+    sections: list[str] = [f"### Editing Mode: {mode}\n{MODE_INSTRUCTIONS[mode]}"]
+
+    if voice:
+        excerpts_block = "\n".join(f'- "{ex}"' for ex in voice.sample_excerpts)
+        sections.append(
+            f"### Target Author Voice ({voice.name})\n"
+            f"{voice.style_directive}\n"
+            f"Reference excerpts written by this author (match style/cadence only, never copy facts from them):\n{excerpts_block}"
+        )
+
+    if audit.flagged_spans:
+        top_flags = audit.flagged_spans[:10]
+        flag_lines = [
+            f'- "{sp.text}" ({sp.rule_id}): {sp.suggestion}' for sp in top_flags
+        ]
+        sections.append(
+            "### Specific Robotic Patterns Detected (Fix These)\n" + "\n".join(flag_lines)
+        )
+
+    hard_facts = [it for it in manifest.items if it.kind != "qualifier"]
+    qualifiers = [it for it in manifest.items if it.kind == "qualifier"]
+    if hard_facts or qualifiers:
+        fact_lines = [f"- [{it.kind}] {it.value}" for it in hard_facts[:30]]
+        if qualifiers:
+            q_list = ", ".join(q.value for q in qualifiers[:12])
+            fact_lines.append(f"- [preserve epistemic hedges] {q_list}")
+        sections.append(
+            "### Fact Lock Manifest (MUST Remain Accurate)\n" + "\n".join(fact_lines)
+        )
+
+    sections.append(f"### Source Draft\n{text}")
+    return "\n\n".join(sections)
+
+
+def _build_repair_prompt(
+    original: str,
+    candidate: str,
+    missing_facts: list[str],
+    qualifier_notes: list[str],
+    skeleton_too_close: bool,
+) -> str:
+    issues_lines: list[str] = []
+    if missing_facts:
+        issues_lines.append(
+            "Missing or altered factual anchors that MUST be restored accurately: "
+            + ", ".join(missing_facts)
+        )
+    if qualifier_notes:
+        issues_lines.extend(qualifier_notes)
+    if skeleton_too_close:
+        issues_lines.append(
+            "The sentence architecture is still too close to the original AI draft; restructure sentence openings and clause order more naturally."
+        )
+
+    return (
+        "Revise the candidate draft below to fix ONLY the verification issues listed, "
+        "keeping the prose natural and returning ONLY the revised text.\n\n"
+        "### Verification Issues to Fix\n- "
+        + "\n- ".join(issues_lines)
+        + f"\n\n### Original Source (ground truth for facts)\n{original}"
+        + f"\n\n### Candidate Rewrite to Repair\n{candidate}"
+    )
+
+
+LLMCallable = Callable[..., tuple[str, str]]
+
+
+def run_pipeline(
+    request: RewriteRequest,
+    llm_fn: LLMCallable | None = None,
+) -> RewriteResult:
+    """Execute the 3-pass VeraProse pipeline (Audit -> Structure Rewrite -> Fact Guard/Repair)."""
+    # Pass 1: Local audit + atomic fact extraction + voice profile resolution
+    audit_before = audit_text(request.text)
+    manifest = extract_facts(request.text)
+
+    voice = request.voice_profile
+    if voice is None and request.voice_samples:
+        voice = build_voice_profile("inline-voice", request.voice_samples)
+
+    warnings: list[str] = []
+    repair_passes = 0
+
+    # Pass 2: Rewriting
+    if request.provider == "local-clean":
+        resolved_model = resolve_model(request.provider, request.model)
+        rewritten = run_local_clean(request.text)
+        warnings.append(
+            "Used 'local-clean' offline mode (safe pattern cleanup only). "
+            "Connect Ollama or a BYOK model for full structural & voice-matched rewriting."
+        )
+    else:
+        invoke = llm_fn or call_llm
+        prompt = _build_rewrite_prompt(
+            text=request.text,
+            mode=request.mode,
+            audit=audit_before,
+            manifest=manifest,
+            voice=voice,
+        )
+        rewritten, resolved_model = invoke(
+            provider=request.provider,
+            system_prompt=SYSTEM_PROMPT,
+            user_prompt=prompt,
+            model=request.model,
+            api_key=request.api_key,
+            base_url=request.base_url,
+            temperature=request.temperature,
+        )
+
+        # Pass 3: Fact Guard + Syntactic Skeleton Check + Bounded Repair Loop
+        for _ in range(request.max_repair_passes):
+            fact_check = verify_facts(request.text, rewritten)
+            skel_check = compare_syntactic_skeleton(request.text, rewritten)
+
+            skeleton_too_close = (
+                request.mode != "minimal"
+                and (
+                    skel_check.verbatim_5gram_overlap > 0.35
+                    or skel_check.function_word_skeleton_similarity > 0.65
+                )
+            )
+            needs_repair = (not fact_check.passed) or skeleton_too_close
+            if not needs_repair:
+                break
+
+            repair_prompt = _build_repair_prompt(
+                original=request.text,
+                candidate=rewritten,
+                missing_facts=[f.value for f in fact_check.dropped_facts],
+                qualifier_notes=[w.message for w in fact_check.qualifier_warnings],
+                skeleton_too_close=skeleton_too_close,
+            )
+            rewritten, resolved_model = invoke(
+                provider=request.provider,
+                system_prompt=SYSTEM_PROMPT,
+                user_prompt=repair_prompt,
+                model=request.model,
+                api_key=request.api_key,
+                base_url=request.base_url,
+                temperature=max(0.2, request.temperature - 0.2),
+            )
+            repair_passes += 1
+
+    # Final verification metrics
+    audit_after = audit_text(rewritten)
+    fact_audit = verify_facts(request.text, rewritten)
+    skeleton_comparison = compare_syntactic_skeleton(request.text, rewritten)
+
+    if not fact_audit.passed:
+        warnings.append(
+            f"Fact Guard flagged {len(fact_audit.dropped_facts)} missing factual anchor(s); review before publishing."
+        )
+    if fact_audit.qualifier_warnings:
+        warnings.append(
+            "Fact Guard detected possible epistemic qualifier drift; double-check hedged claims."
+        )
+    if skeleton_comparison.length_ratio > 1.35:
+        warnings.append(
+            f"Output expanded significantly (length ratio {skeleton_comparison.length_ratio:.2f}x)."
+        )
+
+    return RewriteResult(
+        original=request.text,
+        rewritten=rewritten,
+        provider=request.provider,
+        model=resolved_model,
+        mode=request.mode,
+        audit_before=audit_before,
+        audit_after=audit_after,
+        fact_audit=fact_audit,
+        skeleton_comparison=skeleton_comparison,
+        repair_passes=repair_passes,
+        warnings=warnings,
+    )

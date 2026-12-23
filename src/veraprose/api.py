@@ -1,0 +1,128 @@
+"""FastAPI REST API & Local Web Studio server for VeraProse."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+
+from veraprose import __version__
+from veraprose.analyzer import audit_text
+from veraprose.fact_guard import extract_facts, verify_facts
+from veraprose.models import (
+    AuditReport,
+    FactAuditReport,
+    FactManifest,
+    RewriteRequest,
+    RewriteResult,
+    VoiceProfile,
+)
+from veraprose.pipeline import run_pipeline
+from veraprose.providers import list_providers
+from veraprose.voice import (
+    build_voice_profile,
+    list_voice_profiles,
+    load_voice_profile,
+    save_voice_profile,
+)
+
+WEB_INDEX_PATH = Path(__file__).resolve().parents[2] / "web" / "index.html"
+
+app = FastAPI(
+    title="VeraProse API",
+    version=__version__,
+    description="Local-first AI writing auditor, personal voice matcher, and fact-locked naturalizer.",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class TextPayload(BaseModel):
+    text: str = Field(min_length=1)
+
+
+class VerifyFactsPayload(BaseModel):
+    original: str = Field(min_length=1)
+    rewritten: str = Field(min_length=1)
+
+
+class CreateVoicePayload(BaseModel):
+    name: str = Field(min_length=1)
+    samples: list[str] = Field(min_length=1)
+    save: bool = False
+
+
+@app.get("/", response_class=HTMLResponse)
+def studio_ui() -> HTMLResponse:
+    if WEB_INDEX_PATH.exists():
+        return HTMLResponse(WEB_INDEX_PATH.read_text(encoding="utf-8"))
+    return HTMLResponse(
+        "<h1>VeraProse API</h1><p>Open <a href='/docs'>/docs</a> for interactive API documentation.</p>"
+    )
+
+
+@app.get("/api/health")
+def health() -> dict[str, Any]:
+    return {"status": "ok", "version": __version__}
+
+
+@app.get("/api/providers")
+def get_providers() -> dict[str, Any]:
+    return {"providers": list_providers()}
+
+
+@app.post("/api/audit", response_model=AuditReport)
+def api_audit(payload: TextPayload) -> AuditReport:
+    return audit_text(payload.text)
+
+
+@app.post("/api/facts", response_model=FactManifest)
+def api_facts(payload: TextPayload) -> FactManifest:
+    return extract_facts(payload.text)
+
+
+@app.post("/api/verify-facts", response_model=FactAuditReport)
+def api_verify_facts(payload: VerifyFactsPayload) -> FactAuditReport:
+    return verify_facts(payload.original, payload.rewritten)
+
+
+@app.post("/api/voice", response_model=VoiceProfile)
+def api_create_voice(payload: CreateVoicePayload) -> VoiceProfile:
+    try:
+        profile = build_voice_profile(payload.name, payload.samples)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if payload.save:
+        save_voice_profile(profile)
+    return profile
+
+
+@app.get("/api/voices")
+def api_list_voices() -> dict[str, Any]:
+    names = list_voice_profiles()
+    profiles = []
+    for n in names:
+        try:
+            profiles.append(load_voice_profile(n).model_dump())
+        except Exception:
+            continue
+    return {"voices": profiles}
+
+
+@app.post("/api/rewrite", response_model=RewriteResult)
+def api_rewrite(payload: RewriteRequest) -> RewriteResult:
+    try:
+        return run_pipeline(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Provider request failed: {exc}") from exc

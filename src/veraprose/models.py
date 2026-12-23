@@ -1,0 +1,171 @@
+"""Core Pydantic data schemas for VeraProse."""
+
+from __future__ import annotations
+
+from typing import Literal
+from pydantic import BaseModel, Field
+
+
+Severity = Literal["high", "medium", "low"]
+RiskBand = Literal["low", "moderate", "elevated", "high"]
+FactKind = Literal[
+    "percentage",
+    "currency",
+    "number",
+    "year_date",
+    "citation",
+    "quote",
+    "url",
+    "qualifier",
+]
+RewriteMode = Literal["balanced", "structural", "academic", "casual", "minimal"]
+
+
+class FlaggedSpan(BaseModel):
+    """A specific substring flagged by the local AI-pattern auditor."""
+
+    start: int
+    end: int
+    text: str
+    category: str
+    rule_id: str
+    severity: Severity
+    explanation: str
+    suggestion: str
+
+
+class WindowScore(BaseModel):
+    """Risk score for an overlapping sliding sentence window."""
+
+    window_index: int
+    start_sentence: int
+    end_sentence: int
+    text_preview: str
+    risk_score: float = Field(ge=0.0, le=100.0)
+
+
+class StylometryMetrics(BaseModel):
+    """Quantitative linguistic and structural metrics for a text."""
+
+    word_count: int
+    sentence_count: int
+    avg_sentence_length: float
+    sentence_length_std: float
+    burstiness_cv: float
+    lexical_diversity_ttr: float
+    flesch_reading_ease: float
+    flesch_kincaid_grade: float
+    passive_voice_ratio: float
+    em_dash_per_100_words: float
+    transition_per_100_words: float
+    cliche_count: int
+    repeated_opener_ratio: float
+    contraction_rate: float
+
+
+class AuditReport(BaseModel):
+    """Full local multi-signal audit of an input text."""
+
+    overall_risk_score: float = Field(ge=0.0, le=100.0)
+    risk_band: RiskBand
+    metrics: StylometryMetrics
+    flagged_spans: list[FlaggedSpan] = Field(default_factory=list)
+    window_scores: list[WindowScore] = Field(default_factory=list)
+    recommendations: list[str] = Field(default_factory=list)
+
+
+class FactItem(BaseModel):
+    """An atomic factual anchor extracted from source prose."""
+
+    kind: FactKind
+    value: str
+    normalized: str
+    context: str = ""
+
+
+class FactManifest(BaseModel):
+    """All factual anchors extracted prior to rewriting."""
+
+    items: list[FactItem] = Field(default_factory=list)
+    counts: dict[str, int] = Field(default_factory=dict)
+
+
+class FactIssue(BaseModel):
+    """A factual drift or qualifier-strengthening issue detected post-rewrite."""
+
+    kind: str
+    severity: Literal["critical", "warning"]
+    expected: str
+    message: str
+
+
+class FactAuditReport(BaseModel):
+    """Verification report comparing source facts against rewritten text."""
+
+    fidelity_score: float = Field(ge=0.0, le=100.0)
+    passed: bool
+    total_facts: int
+    preserved_count: int
+    dropped_facts: list[FactItem] = Field(default_factory=list)
+    qualifier_warnings: list[FactIssue] = Field(default_factory=list)
+    issues: list[FactIssue] = Field(default_factory=list)
+
+
+class VoiceProfile(BaseModel):
+    """Reusable stylometric fingerprint extracted from an author's writing samples."""
+
+    name: str
+    sample_count: int
+    word_count: int
+    avg_sentence_length: float
+    sentence_length_std: float
+    burstiness_cv: float
+    contraction_rate: float
+    formality_score: float = Field(ge=0.0, le=100.0)
+    em_dash_rate: float
+    question_rate: float
+    exclamation_rate: float
+    avg_word_length: float
+    common_openers: list[str] = Field(default_factory=list)
+    sample_excerpts: list[str] = Field(default_factory=list)
+    style_directive: str
+
+
+class SkeletonComparison(BaseModel):
+    """Measures whether a rewrite changed syntactic structure or only swapped nouns."""
+
+    verbatim_5gram_overlap: float = Field(ge=0.0, le=1.0)
+    function_word_skeleton_similarity: float = Field(ge=0.0, le=1.0)
+    length_ratio: float = Field(ge=0.0)
+    structure_changed: bool
+
+
+class RewriteRequest(BaseModel):
+    """Input payload for the VeraProse rewriting pipeline."""
+
+    text: str = Field(min_length=1)
+    provider: str = "local-clean"
+    model: str | None = None
+    api_key: str | None = None
+    base_url: str | None = None
+    mode: RewriteMode = "balanced"
+    voice_profile: VoiceProfile | None = None
+    voice_samples: list[str] = Field(default_factory=list)
+    max_repair_passes: int = Field(default=1, ge=0, le=3)
+    temperature: float = Field(default=0.7, ge=0.0, le=1.5)
+
+
+class RewriteResult(BaseModel):
+    """Complete output of the VeraProse multi-pass pipeline."""
+
+    original: str
+    rewritten: str
+    provider: str
+    model: str
+    mode: RewriteMode
+    audit_before: AuditReport
+    audit_after: AuditReport
+    fact_audit: FactAuditReport
+    skeleton_comparison: SkeletonComparison
+    repair_passes: int = 0
+    warnings: list[str] = Field(default_factory=list)
