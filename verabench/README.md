@@ -15,7 +15,7 @@ Check the printed module paths and identical data hashes. Both runs use this che
 
 ## Data and protocol
 
-The coding assistant wrote and individually labeled synthetic English pairs directly in the TSV files. Development includes the original regression patterns. Held-out scenarios were newly written separately. The same assistant saw both sets, so this is a development holdout with no blind human adjudication. Groups keep variants of a scenario together. Commit 39fde09 froze 16 development and 29 evaluation examples before additional guard changes. Tests check split separation and development behavior. Use new groups and a fresh evaluation version for future tuning.
+The coding assistant wrote and individually labeled synthetic English pairs directly in the TSV files. Development includes the original regression patterns. Held-out scenarios were newly written separately. The same assistant saw both sets, so this is a development holdout with no blind human adjudication. Groups keep variants of a scenario together. Commit 1719caf froze 16 development and 29 evaluation examples before additional guard changes. Tests check split separation and development behavior. Use new groups and a fresh evaluation version for future tuning.
 
 - **drift** changes a stated fact, attribution, source, polarity or certainty, including unsupported additions and omissions.
 - **clean** preserves the stated information, including exact conversions and equivalent phrasing.
@@ -25,7 +25,7 @@ Baseline decisions use the legacy passed boolean, including passes with warnings
 
 ## Frozen comparison
 
-Python 3.12.16, same cloud CPU environment, sequential runs of ea3a52e and 19b69e5. Input SHA-256 `90d46ca8d4c0ffb52e39910e4388f029b4af9befd9f254e808b3d3c1b29b97c0`. Timing covers one verification call at a time after one warm-up cycle, 20 cycles of 29 pairs each. Median and nearest-rank p95 exclude startup, data loading and reporting. Hardware and load affect timings.
+Python 3.12.16, same cloud CPU environment, sequential runs of ea3a52e and 741c0c7. Input SHA-256 `90d46ca8d4c0ffb52e39910e4388f029b4af9befd9f254e808b3d3c1b29b97c0`. Timing covers one verification call at a time after one warm-up cycle, 20 cycles of 29 pairs each. Median and nearest-rank p95 exclude startup, data loading and reporting. Hardware and load affect timings.
 
 | Measure | v0.2.0 | Phase 1 |
 |---|---:|---:|
@@ -61,15 +61,15 @@ The branch interrupts more clean edits. The store and port drift examples receiv
 
 ## Corrective evaluation · Phase 1 remains unapproved
 
-The only guard rule change since the v1 comparison is commit e25143b, prompted by the owner's percentage-swap regression. Multiple percentages with edited statements now trigger review when assignment is uncertain. This can interrupt valid paraphrases. No v1 labels were changed. The author saw v1 outputs before this work. Treat v1 as historical evidence only.
+The only guard rule change since the v1 comparison is commit 8e2ead0, prompted by the owner's percentage-swap regression. Multiple percentages with edited statements now trigger review when assignment is uncertain. This can interrupt valid paraphrases. No v1 labels were changed. The author saw v1 outputs before this work. Treat v1 as historical evidence only.
 
-The same assistant wrote and labeled fresh v2 scenarios after committing the rule and froze the cases in 4e55ded. There was no independent annotator or blind separation. The data check rejects exact matches of group, source or rewrite across versions. Semantic independence still needs human review. v2 adds an evaluation set only. Development remains v1 dev plus the owner regressions. Keep future tuning separate.
+The same assistant wrote and labeled fresh v2 scenarios after committing the rule and froze the cases in 714cbeb. There was no independent annotator or blind separation. The data check rejects exact matches of group, source or rewrite across versions. Semantic independence still needs human review. v2 adds an evaluation set only. Development remains v1 dev plus the owner regressions. Keep future tuning separate.
 
 Run these commands after the baseline extraction above. The current checkout provides the runner for all versions.
 
 ```bash
 checkpoint=$(mktemp -d)
-git archive 5babdfa src | tar -x -C "$checkpoint"
+git archive 5a6aec5 src | tar -x -C "$checkpoint"
 for source in "$baseline/src" "$checkpoint/src" "$PWD/src"; do
   PYTHONPATH="$source" python -m verabench --split heldout --version v2
 done
@@ -79,7 +79,7 @@ python -m verabench --split heldout --version v1 --baseline always-review
 
 v2 SHA-256 `88f1a243125c6ebc152f44839a5f0162c6b27546abe942ee26ac279570b274eb`. Same timing protocol as v1. The control bypasses verification so its duration reflects harness overhead only.
 
-| v2 measure | ea3a52e | 5babdfa | Corrected | Always review |
+| v2 measure | ea3a52e | 5a6aec5 | Corrected | Always review |
 |---|---:|---:|---:|---:|
 | Harmful cleared | 12/15 (80%) | 3/15 (20%) | 2/15 (13.3%) | 0/15 |
 | Harmful flagged | 3/15 (20%) | 7/15 (46.7%) | 7/15 (46.7%) | 0/15 |
@@ -97,7 +97,7 @@ The corrected guard missed a licensing direction reversal and an added airport s
 
 Each cell shows clear/flag/review counts for drift, clean and ambiguous groups respectively. A dash indicates no pair.
 
-| Category | ea3a52e | 5babdfa | Corrected | Always review |
+| Category | ea3a52e | 5a6aec5 | Corrected | Always review |
 |---|---|---|---|---|
 | addition | 2/0/0 · — · — | 1/1/0 · — · — | 1/1/0 · — · — | 0/0/2 · — · — |
 | attribution | 1/0/0 · 1/0/0 · — | 1/0/0 · 0/0/1 · — | 0/0/1 · 0/0/1 · — | 0/0/1 · 0/0/1 · — |
