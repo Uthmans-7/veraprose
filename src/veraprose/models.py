@@ -78,7 +78,6 @@ class WatermarkReport(BaseModel):
     has_hidden_artifacts: bool = False
     invisible_char_count: int = 0
     homoglyph_word_count: int = 0
-    kgw_baseline_z_score: float = 0.0
     findings: list[WatermarkFinding] = Field(default_factory=list)
 
 

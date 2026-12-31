@@ -49,3 +49,30 @@ def test_api_watermarks_endpoint() -> None:
     body = res.json()
     assert body["report"]["has_hidden_artifacts"] is True
     assert body["cleaned_text"] == "Hello world"
+
+
+def test_statistical_watermark_baseline_removed():
+    assert "kgw_baseline_z_score" not in analyze_watermarks("Plain text").model_dump()
+
+
+def test_binoculars_cross_entropy_targets_observer():
+    import math
+    from unittest.mock import MagicMock
+
+    import pytest
+
+    from veraprose.neural_detector import _observer_cross_entropy
+
+    observer, performer = MagicMock(), MagicMock()
+    # Mock a two-token distribution where reversing the roles changes the answer.
+    observer.flatten.return_value.softmax.return_value = (0.8, 0.2)
+    performer.flatten.return_value = (math.log(0.1), math.log(0.9))
+
+    def cross_entropy(log_probs, probabilities):
+        return -sum(p * logp for p, logp in zip(probabilities, log_probs, strict=True))
+
+    assert _observer_cross_entropy(observer, performer, cross_entropy) == pytest.approx(
+        1.8631401775
+    )
+    observer.flatten.return_value.softmax.assert_called_once_with(dim=-1)
+    performer.flatten.assert_called_once_with(0, 1)

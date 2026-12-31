@@ -77,7 +77,7 @@ def audit(
             if wm.has_hidden_artifacts
             else "[green]Clean[/green]"
         )
-        wm_line = f"\nWatermarks: {wm_status}  |  KGW Bigram Z-Score: {wm.kgw_baseline_z_score}"
+        wm_line = f"\nWatermarks: {wm_status}"
 
     neural_line = ""
     if report.neural_signals:
