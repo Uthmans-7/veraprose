@@ -9,6 +9,22 @@ from veraprose.models import FactIssue, FactItem
 _NEGATION = re.compile(
     r"\b(?:not|no|never|without|cannot|neither|nor)\b|n['’]t\b", re.IGNORECASE
 )
+# "Not only X, but (also) Y" is additive, not negative.
+_NOT_ONLY = re.compile(
+    r"\bnot\s+(?:only|just|merely)\b(?=[^.!?;]*\bbut\b)", re.IGNORECASE
+)
+
+
+def _without_additive_frames(text: str) -> str:
+    """Blank out 'not only ... but' frames so they are not counted as negation."""
+    return _NOT_ONLY.sub(lambda m: " " * len(m.group()), text)
+
+
+def negation_count(text: str) -> int:
+    """Count negation markers, ignoring 'not only ... but also' frames."""
+    return len(_NEGATION.findall(_without_additive_frames(text)))
+
+
 _NAME = re.compile(r"\b[A-Z][a-z]+(?:[-'][A-Z][a-z]+)*\b")
 _STARTERS = {
     "The",
@@ -94,7 +110,7 @@ def _relations(text: str, names: set[str]) -> set[tuple[str, str, str]]:
 
 def _negated_names(text: str, names: set[str]) -> Counter:
     counts = Counter()
-    for clause in re.split(r"[.!?;\n]", text):
+    for clause in re.split(r"[.!?;\n]", _without_additive_frames(text)):
         for marker in _NEGATION.finditer(clause):
             owners = [n for n in _NAME.findall(clause[: marker.start()]) if n in names]
             if owners:
@@ -158,7 +174,7 @@ def claim_issues(
                 "Multiple percentages in edited text. Check each value against its original subject.",
             )
 
-    if len(_NEGATION.findall(original)) != len(_NEGATION.findall(rewritten)):
+    if negation_count(original) != negation_count(rewritten):
         review(
             "negation_changed",
             "source polarity",
