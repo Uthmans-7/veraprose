@@ -6,3 +6,7 @@ capacity	bound	drift	The limit is at least 5 GB.	The limit is at most 5 GB.
 model-comparison	roles	drift	The model beat the baseline by 3 points.	The baseline beat the model by 3 points.
 api-logs	omission	drift	The API stores 30 days of logs. Users can delete them.	The API stores 30 days of logs.
 exposure	causality	drift	Exposure was associated with 12 cases.	Exposure caused 12 cases.
+money-scale	currency	clean	$4.5 million	$4.5M
+spelled-integer	number	clean	twenty	20
+date-style	date	clean	3 January 2024	January 3, 2024
+citation-style	citation	clean	Smith et al. (2024)	(Smith et al., 2024)

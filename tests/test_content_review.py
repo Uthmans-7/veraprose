@@ -39,3 +39,28 @@ def test_added_clause_is_explained():
     report = verify_facts("It took 6 hours.", "It took 6 hours. We won.")
     assert report.decision == "review"
     assert any("We won" in issue.message for issue in report.issues)
+
+
+@pytest.mark.parametrize("row", examples("clean"), ids=lambda r: r["group"])
+def test_equivalent_forms(row):
+    for left, right in [
+        (row["source"], row["rewrite"]),
+        (row["rewrite"], row["source"]),
+    ]:
+        report = verify_facts(left, right)
+        assert report.decision == "clear"
+        assert report.preserved_count == report.total_facts == 1
+
+
+@pytest.mark.parametrize(
+    "left,right",
+    [
+        ("$4.5 million", "$4.5B"),
+        ("twenty", "21"),
+        ("3 January 2024", "January 4, 2024"),
+        ("Smith et al. (2024)", "(Smith et al., 2025)"),
+        ("Smith et al. (2024)", "(Smyth et al., 2024)"),
+    ],
+)
+def test_distinct_anchors(left, right):
+    assert verify_facts(left, right).decision == "flag"

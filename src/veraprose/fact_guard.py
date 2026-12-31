@@ -26,6 +26,55 @@ _PERCENT_RE = re.compile(
     r"(?<!\w)[+−-]?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|(?:percent|per\s+cent)\b)",
     re.IGNORECASE,
 )
+_DAY_FIRST = re.compile(
+    r"\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+((?:19|20)\d{2})\b"
+)
+_CARDINALS = {
+    word: str(n)
+    for n, word in enumerate(
+        (
+            "zero",
+            "one",
+            "two",
+            "three",
+            "four",
+            "five",
+            "six",
+            "seven",
+            "eight",
+            "nine",
+            "ten",
+            "eleven",
+            "twelve",
+            "thirteen",
+            "fourteen",
+            "fifteen",
+            "sixteen",
+            "seventeen",
+            "eighteen",
+            "nineteen",
+        )
+    )
+}
+_CARDINALS.update(
+    {
+        word: str(n * 10)
+        for n, word in enumerate(
+            (
+                "twenty",
+                "thirty",
+                "forty",
+                "fifty",
+                "sixty",
+                "seventy",
+                "eighty",
+                "ninety",
+            ),
+            start=2,
+        )
+    }
+)
+_CARDINAL_RE = re.compile(r"\b(?:" + "|".join(_CARDINALS) + r")\b", re.IGNORECASE)
 _YEAR_DATE_RE = re.compile(
     r"\b(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,\s*(?:19|20)\d{2})?|(?:19|20)\d{2})\b"
 )
@@ -97,6 +146,11 @@ def _norm_number(raw: str) -> str:
     )
     cleaned = re.sub(r"\s+", "", cleaned)
     cleaned = cleaned.replace("−", "-")
+    if cleaned.startswith(("$", "€", "£", "¥", "₹")):
+        for suffix, scale in (("million", "m"), ("billion", "b"), ("thousand", "k")):
+            if cleaned.endswith(suffix):
+                return cleaned.removesuffix(suffix) + scale
+        return cleaned
     match = re.fullmatch(r"([+-]?\d+(?:\.\d+)?)([a-z]+)", cleaned)
     if match and match[2] in _UNITS:
         base, factor = _UNITS[match[2]]
@@ -147,10 +201,11 @@ def _occurrences(text: str) -> list[tuple[int, FactItem]]:
         )
 
     for m in _NARRATIVE_CITATION_RE.finditer(text):
+        authors, year = m.group().rsplit("(", 1)
         _add(
             "citation",
             m.group(0),
-            re.sub(r"\s+", " ", m.group(0).lower()),
+            re.sub(r"\s+", " ", f"({authors.strip()}, {year}".lower()),
             m.start(),
             m.end(),
         )
@@ -181,6 +236,12 @@ def _occurrences(text: str) -> list[tuple[int, FactItem]]:
         if m.group()[-1].isalpha() or "." in m.group():
             _add("number", m.group(), _norm_number(m.group()), m.start(), m.end())
 
+    for m in _DAY_FIRST.finditer(text):
+        day, month, year = m.groups()
+        _add(
+            "year_date", m.group(), f"{month.lower()} {day}, {year}", m.start(), m.end()
+        )
+
     for m in _YEAR_DATE_RE.finditer(text):
         _add(
             "year_date",
@@ -194,6 +255,9 @@ def _occurrences(text: str) -> list[tuple[int, FactItem]]:
         raw = m.group(0).strip()
         # Keep decimals, units, and multi-digit or standalone significant integers
         _add("number", raw, _norm_number(raw), m.start(), m.end())
+
+    for m in _CARDINAL_RE.finditer(text):
+        _add("number", m.group(), _CARDINALS[m.group().lower()], m.start(), m.end())
 
     for m in _HEDGE_RE.finditer(text):
         _add(
