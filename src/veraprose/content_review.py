@@ -71,9 +71,8 @@ def split_sentences(text: str) -> list[str]:
     start = 0
     for boundary in re.finditer(r"(?<=[.!?])\s+|\n+", text):
         chunk = text[start : boundary.start()].strip()
-        if not chunk.lower().endswith(
-            ("et al.", "e.g.", "i.e.", "dr.", "mr.", "ms.", "mrs.")
-        ):
+        # The title is case-sensitive so a duration ending in ms. can terminate a sentence.
+        if not re.search(r"\bMs\.$|(?i:\b(?:et al|e\.g|i\.e|dr|mr|mrs)\.$)", chunk):
             if chunk:
                 parts.append(chunk)
             start = boundary.end()

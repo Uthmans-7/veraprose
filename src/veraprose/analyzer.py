@@ -20,7 +20,7 @@ from veraprose.models import (
 # Common English abbreviations that should not split sentences
 _ABBREVIATION_SET: frozenset[str] = frozenset(
     {
-        "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs",
+        "mr", "mrs", "dr", "prof", "sr", "jr", "st", "vs",
         "etc", "fig", "eq", "no", "vol", "pp", "al", "e.g", "i.e",
         "u.s", "u.k",
     }
@@ -206,7 +206,11 @@ def split_sentences(text: str) -> list[str]:
             prefix = cleaned[last_idx:start]
             tok_m = re.search(r"([A-Za-z0-9.]+)$", prefix)
             prev_tok = tok_m.group(1).lower() if tok_m else ""
-            if prev_tok in _ABBREVIATION_SET or (len(prev_tok) == 1 and prev_tok.isalpha()):
+            if (
+                prev_tok in _ABBREVIATION_SET
+                or (tok_m and tok_m.group(1) == "Ms")
+                or (len(prev_tok) == 1 and prev_tok.isalpha())
+            ):
                 continue
             # Avoid splitting inside decimals or URLs (when next char is non-space)
             if end < len(cleaned) and not cleaned[end].isspace():
