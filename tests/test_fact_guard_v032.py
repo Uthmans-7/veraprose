@@ -51,3 +51,39 @@ def test_real_negation_still_counts() -> None:
     """Removing a plain 'not' is still a negation change."""
     kinds = _kinds("Not all visits doubled.", "All visits doubled.")
     assert "negation_changed" in kinds
+
+
+@pytest.mark.parametrize(
+    "source,candidate",
+    [
+        (
+            "Consequently, farmers moved dates.",
+            "These trends led farmers to move dates.",
+        ),
+        ("Not only did visitor numbers rise.", "Visitor numbers rose."),
+        ("Entry is free for children.", "Children enter free."),
+        ("Nurses logged 960 calls.", "During the study, nurses logged 960 calls."),
+        ("Average temperatures rose.", "In the region, average temperatures rose."),
+    ],
+)
+def test_sentence_initial_words_are_not_names(source: str, candidate: str) -> None:
+    """Capitalized sentence starters that are ordinary words are not names."""
+    assert "name_changed" not in _kinds(source, candidate)
+
+
+@pytest.mark.parametrize(
+    "source,candidate",
+    [
+        ("Sara trained the support team.", "Ayesha trained the support team."),
+        (
+            "Additionally, Sara trained the support team.",
+            "Ayesha trained the support team.",
+        ),
+        ("The support team was trained by Sara.", "Ayesha trained the support team."),
+    ],
+)
+def test_sara_to_ayesha_is_a_name_change(source: str, candidate: str) -> None:
+    """Swapping one person's name for another is still reported."""
+    report = verify_facts(source, candidate)
+    assert report.decision != "clear"
+    assert "name_changed" in {issue.kind for issue in report.issues}

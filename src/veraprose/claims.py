@@ -50,19 +50,49 @@ _STARTERS = {
     "And",
     "But",
 }
+# Ordinary words that often open a sentence and are never names there.
+_FUNCTION_WORD_LIST = """
+    a about above according across after again against all also although
+    among an and another any as at because before behind below between both
+    but by consequently despite during each either even every few finally
+    first for from further furthermore he her here his however i if in
+    instead it its last many meanwhile more moreover most much my neither
+    next no nor not now of on once one only or other our over overall
+    several she since so some still such than that the their them then there
+    these they this those though through thus to today under unless until
+    we what when where whereas which while who why with within without yet
+    you your additionally notably importantly ultimately hence therefore
+    similarly likewise nevertheless nonetheless indeed
+"""
+_FUNCTION_WORDS = frozenset(_FUNCTION_WORD_LIST.split())
 _QUANTITIES = {"number", "currency", "percentage", "year_date"}
+_LOWER_WORD = re.compile(r"\b[a-z][a-z'-]*\b")
 
 
-def _names(text: str) -> set[str]:
-    # Exclude introductory transitions such as "However, ..." at sentence starts.
-    return {
-        m.group()
-        for m in _NAME.finditer(text)
-        if not (
-            text[m.end() : m.end() + 1] == ","
-            and text[max(0, m.start() - 12) : m.start()].rstrip()[-1:] in ".!?"
-        )
-    } - _STARTERS
+def _sentence_initial(text: str, start: int) -> bool:
+    """Return True when the word at ``start`` opens a sentence."""
+    before = text[:start].rstrip(" \t\"'“‘(")
+    return not before or before[-1] in ".!?\n"
+
+
+def _names(text: str, vocabulary: frozenset[str] = frozenset()) -> set[str]:
+    """Collect likely proper nouns.
+
+    A capitalized word that opens a sentence counts only if it is not a
+    function word and its lowercase form does not occur in ``vocabulary``
+    (lowercase words from both texts), so "Visitor" or "Nurses" at a sentence
+    start are not names while "Sara" is.
+    """
+    names = set()
+    for m in _NAME.finditer(text):
+        word = m.group()
+        if _sentence_initial(text, m.start()):
+            if text[m.end() : m.end() + 1] == ",":
+                continue  # introductory transition such as "However,"
+            if word.lower() in _FUNCTION_WORDS or word.lower() in vocabulary:
+                continue
+        names.add(word)
+    return names - _STARTERS
 
 
 def _bindings(
@@ -131,7 +161,9 @@ def claim_issues(
             FactIssue(kind=kind, severity="warning", expected=expected, message=message)
         )
 
-    before, after = _names(original), _names(rewritten)
+    vocabulary = frozenset(_LOWER_WORD.findall(f"{original}\n{rewritten}"))
+    before = _names(original, vocabulary)
+    after = _names(rewritten, vocabulary)
     if before - after and after - before:
         old = ", ".join(sorted(before - after)[:4])
         new = ", ".join(sorted(after - before)[:4])
