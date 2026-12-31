@@ -167,28 +167,23 @@ def _preserve_case_sub(pattern: re.Pattern[str], replacement: str, text: str) ->
     return pattern.sub(_repl, text)
 
 
-def _fix_sentence_starts(text: str) -> str:
-    """Ensure every paragraph and sentence starts with a capital letter after removals."""
-    text = re.sub(r"[ \t]{2,}", " ", text)
-    text = re.sub(r"([.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), text)
-    lines = []
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped and stripped[0].islower():
-            stripped = stripped[0].upper() + stripped[1:]
-        lines.append(stripped)
-    return "\n".join(lines).strip()
-
-
 def run_local_clean(text: str) -> str:
-    """Run safe, deterministic, zero-dependency cleanup of obvious AI tells."""
-    out = text
-    for pat, repl in _OFFLINE_SAFE_SUBS:
-        out = _preserve_case_sub(pat, repl, out)
-    # Replace excessive em-dashes (>1 in text) with clean commas/parentheses where safe
-    if out.count("—") >= 2:
-        out = re.sub(r"\s*—\s*([^—.!?\n]{3,60})\s*—\s*", r" (\1) ", out, count=2)
-    return _fix_sentence_starts(out)
+    """Apply edits inside lines without guessing capitalization or reflowing lists."""
+    lines = []
+    for line in text.splitlines(keepends=True):
+        content = line.strip(" \t\r\n")
+        if not content:
+            lines.append(line)
+            continue
+        start = line.index(content)
+        out = content
+        for pat, repl in _OFFLINE_SAFE_SUBS:
+            out = _preserve_case_sub(pat, repl, out)
+        # Only capitalize a new first word exposed by removing a prefix.
+        if content[0].isupper() and out.strip() and not content.startswith(out.split()[0]) and re.match(r"[a-z]+\b", out):
+            out = out[0].upper() + out[1:]
+        lines.append(line[:start] + out + line[start + len(content):])
+    return "".join(lines)
 
 
 def list_providers() -> list[dict[str, Any]]:

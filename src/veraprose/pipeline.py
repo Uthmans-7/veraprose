@@ -147,16 +147,11 @@ def run_pipeline(
     """Execute the 3-pass VeraProse pipeline (Audit -> Markup Shield & Rewrite -> Fact Guard/Repair)."""
     # Pass 1: Local audit + optional watermark cleaning + optional markup shielding
     audit_before = audit_text(request.text)
-    working_source = (
-        strip_invisible_watermarks(request.text)
-        if request.clean_watermarks
-        else request.text
-    )
-
     shielded: ShieldedDocument | None = (
-        shield_markup(working_source) if request.preserve_markup else None
+        shield_markup(request.text) if request.preserve_markup else None
     )
-    prose_input = shielded.masked_text if shielded else working_source
+    exposed = shielded.masked_text if shielded else request.text
+    prose_input = strip_invisible_watermarks(exposed) if request.clean_watermarks else exposed
     manifest = extract_facts(prose_input)
 
     voice = request.voice_profile
@@ -166,11 +161,8 @@ def run_pipeline(
     warnings: list[str] = []
     repair_passes = 0
 
-    if request.clean_watermarks and audit_before.watermark_report and audit_before.watermark_report.has_hidden_artifacts:
-        warnings.append(
-            f"Cleaned {audit_before.watermark_report.invisible_char_count} hidden Unicode char(s) "
-            f"and {audit_before.watermark_report.homoglyph_word_count} homoglyph word(s)."
-        )
+    if prose_input != exposed:
+        warnings.append("Normalized Unicode in unprotected prose. Review the edited text.")
 
     # Pass 2: Rewriting
     if request.provider == "local-clean":

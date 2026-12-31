@@ -377,8 +377,8 @@
     }
 
     async function doAudit() {
-      const text = $("inputText").value.trim();
-      if (!text) return;
+      const text = $("inputText").value;
+      if (!text.trim()) return;
       const [auditRes, factsRes] = await Promise.all([
         fetch("/api/audit", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ text }) }),
         fetch("/api/facts", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ text }) }),
@@ -410,8 +410,8 @@
     }
 
     async function doRewrite() {
-      const text = $("inputText").value.trim();
-      if (!text) return;
+      const text = $("inputText").value;
+      if (!text.trim()) return;
       $("btnRewrite").disabled = true;
       $("btnRewrite").textContent = "Working...";
       try {

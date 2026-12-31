@@ -20,8 +20,6 @@ from veraprose.models import NeuralDetectorReport, WatermarkFinding, WatermarkRe
 # Invisible / hidden Unicode characters frequently found in copy-pasted AI watermarks or bypassers
 _INVISIBLE_CHARS: dict[str, str] = {
     "\u200b": "ZERO WIDTH SPACE (U+200B)",
-    "\u200c": "ZERO WIDTH NON-JOINER (U+200C)",
-    "\u200d": "ZERO WIDTH JOINER (U+200D)",
     "\u2060": "WORD JOINER (U+2060)",
     "\ufeff": "BYTE ORDER MARK / ZWNBSP (U+FEFF)",
     "\u00ad": "SOFT HYPHEN (U+00AD)",
@@ -141,7 +139,7 @@ def analyze_watermarks(text: str) -> WatermarkReport:
 def strip_invisible_watermarks(text: str) -> str:
     """Clean invisible Unicode watermark characters and normalize Latin-embedded homoglyphs."""
     cleaned = text
-    for ch in ("\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u00ad"):
+    for ch in ("\u200b", "\u2060", "\ufeff", "\u00ad"):
         cleaned = cleaned.replace(ch, "")
     for sp in ("\u202f", "\u2009", "\u200a", "\u00a0"):
         cleaned = cleaned.replace(sp, " ")

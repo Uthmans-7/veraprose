@@ -14,7 +14,7 @@ client = TestClient(app)
 
 def test_watermark_forensics_detects_and_strips_hidden_chars_and_homoglyphs() -> None:
     # Contains zero-width spaces (\u200b) and Cyrillic 'а' (\u0430) inside Latin 'p\u0430per'
-    tainted = "This\u200b is a\u200b test p\u0430per with hidden\u200d marks."
+    tainted = "This\u200b is a\u200b test p\u0430per with hidden\u2060 marks."
     report = analyze_watermarks(tainted)
 
     assert report.has_hidden_artifacts is True
@@ -23,7 +23,7 @@ def test_watermark_forensics_detects_and_strips_hidden_chars_and_homoglyphs() ->
 
     cleaned = strip_invisible_watermarks(tainted)
     assert "\u200b" not in cleaned
-    assert "\u200d" not in cleaned
+    assert "\u2060" not in cleaned
     assert "paper" in cleaned
     assert analyze_watermarks(cleaned).has_hidden_artifacts is False
 
