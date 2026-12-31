@@ -16,7 +16,12 @@ from veraprose.models import (
     VoiceProfile,
 )
 from veraprose.neural_detector import strip_invisible_watermarks
-from veraprose.providers import call_llm, resolve_model, run_local_clean
+from veraprose.providers import (
+    call_llm,
+    resolve_model,
+    run_local_clean,
+    strip_stock_transitions,
+)
 from veraprose.voice import build_voice_profile
 
 MODE_INSTRUCTIONS: dict[RewriteMode, str] = {
@@ -175,6 +180,10 @@ def _build_repair_prompt(
             "The sentence architecture is still too close to the original AI draft; restructure sentence openings and clause order more naturally."
         )
 
+    issues_lines.append(
+        "Do not open sentences with stock transitions such as Furthermore, "
+        "Moreover, Additionally or Consequently, and add no new details."
+    )
     return (
         "Revise the candidate draft below to fix ONLY the verification issues listed, "
         "keeping the prose natural and returning ONLY the revised text.\n\n"
@@ -239,6 +248,7 @@ def run_pipeline(
             base_url=request.base_url,
             temperature=request.temperature,
         )
+        rewritten_masked = strip_stock_transitions(rewritten_masked)
 
         # Pass 3: Fact Guard + Markup Lock Check + Syntactic Skeleton Check + Bounded Repair Loop
         for _ in range(request.max_repair_passes):
@@ -276,6 +286,8 @@ def run_pipeline(
                 base_url=request.base_url,
                 temperature=max(0.2, request.temperature - 0.2),
             )
+            # Models often keep a stock opener; remove it deterministically.
+            rewritten_masked = strip_stock_transitions(rewritten_masked)
             repair_passes += 1
 
     # Restore protected Markdown/LaTeX blocks
