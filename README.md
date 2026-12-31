@@ -60,6 +60,8 @@ veraprose rewrite --file draft.md --provider gemini --mode academic --voice my-s
 
 Open http://127.0.0.1:8000 after starting the server. Paste text, keep Local Clean selected and click Audit Locally or Naturalize + Verify Facts. Studio currently accepts pasted text. The optional CLI document loaders extract text only.
 
+By default the HTTP Host header must name localhost or 127.0.0.1 on any valid port. For Docker or LAN access, set `VERAPROSE_ALLOWED_HOSTS=studio.lan,192.168.1.8` in the server environment, including inside the container. Use exact comma-separated DNS names or IPv4 addresses without schemes, ports or wildcards. This extends the loopback list. It does not change the bind address or CORS configuration. Host checks do not authenticate clients. Restrict network access and avoid exposing a server with provider credentials to untrusted clients.
+
 ```bash
 veraprose serve --port 8000
 

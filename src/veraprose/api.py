@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +50,26 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
+
+
+@app.middleware("http")
+async def require_allowed_host(request: Request, call_next):
+    """Check Host before routing. A port never grants a different host access."""
+    headers = request.headers.getlist("host")
+    value = headers[0] if len(headers) == 1 else ""
+    match = re.fullmatch(r"([a-zA-Z0-9.-]+)(?::([0-9]{1,5}))?", value)
+    allowed = {"localhost", "127.0.0.1"}
+    allowed.update(
+        host.strip().lower()
+        for host in os.environ.get("VERAPROSE_ALLOWED_HOSTS", "").split(",")
+    )
+    if (
+        not match
+        or match[1].lower() not in allowed
+        or (match[2] and not 1 <= int(match[2]) <= 65535)
+    ):
+        return JSONResponse({"detail": "Invalid Host header."}, status_code=400)
+    return await call_next(request)
 
 
 @app.exception_handler(RequestValidationError)

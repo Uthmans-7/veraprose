@@ -52,7 +52,7 @@ def test_verify_endpoint(source, candidate, kind):
 
     from veraprose.api import app
 
-    response = TestClient(app).post(
+    response = TestClient(app, base_url="http://localhost").post(
         "/api/verify-facts", json={"original": source, "rewritten": candidate}
     )
     assert response.status_code == 200

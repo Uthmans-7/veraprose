@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 
 from veraprose.api import app
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 
 
 def test_studio_ui_and_health() -> None:
