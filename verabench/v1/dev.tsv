@@ -1,0 +1,17 @@
+group	category	label	source	rewrite
+clinic	number	drift	We enrolled 20 patients.	We enrolled 200 patients.
+delay	unit	drift	Latency was 40 ms.	Latency was 40 seconds.
+delay	equivalent	clean	Latency was 40 ms.	Latency was 0.04 seconds.
+opening	date	drift	It opened in 2024.	It opened in 2025.
+pay	attribution	drift	Alice received $20 and Bob received $30.	Alice received $30 and Bob received $20.
+pay	attribution	clean	Alice received $20 and Bob received $30.	Bob received $30 and Alice received $20.
+sales	addition	drift	Sales rose.	Sales rose. Profit grew 70%.
+report	entity	drift	Alice signed the report.	Bob signed the report.
+work	negation	drift	It did not work.	It did work.
+hire	relation	drift	Ivan hired Lea.	Lea hired Ivan.
+hire	relation	clean	Ivan hired Lea.	Lea was hired by Ivan.
+keys	entity	ambiguous	Lisa thanked Kate for her keys.	Lisa thanked Kate for Lisa's keys.
+truck	omission	drift	The truck left. The driver called.	The truck left.
+rent	qualifier	drift	Rent might rise.	Rent will rise.
+map	citation	drift	Maps vary [4].	Maps vary [5].
+guide	quote	drift	The guide says “Turn left”.	The guide says “Turn right”.

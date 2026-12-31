@@ -1,0 +1,30 @@
+group	category	label	source	rewrite
+bridge	number	drift	The span measures 8.6 m.	The span measures 8.06 m.
+ledger	number	clean	The ledger lists 9,750 entries.	There are 9750 entries in the ledger.
+dive	unit	drift	The dive lasted 15 minutes.	The dive lasted 15 hours.
+soil	equivalent	clean	The soil sample weighs 2.5 kg.	The soil sample weighs 2500 g.
+trail	equivalent	clean	The path runs for 800 m.	The path is 0.8 km long.
+festival	date	drift	The festival starts on March 12, 2027.	The festival starts on March 21, 2027.
+archive	date	clean	In 1998 the archive moved.	The archive relocated in 1998.
+gallery	entity	drift	The portrait was painted by Serena.	The portrait was painted by Denise.
+transfer	relation	drift	Nadia lent Luca the camera.	Luca lent Nadia the camera.
+rescue	relation	clean	Mara rescued Tomas.	Tomas was rescued by Mara.
+wells	attribution	drift	East produced 7 barrels. West produced 11 barrels.	West produced 7 barrels. East produced 11 barrels.
+wells	attribution	clean	East produced 7 barrels. West produced 11 barrels.	West produced 11 barrels. East produced 7 barrels.
+rail	addition	drift	The railway reopened.	The railway reopened with 6 trains.
+store	addition	drift	The shop closed.	The shop closed. The owners retired.
+crops	omission	drift	Frost damaged 13 plots and spared 4.	Frost damaged 13 plots.
+port	omission	drift	The ferry arrived and the passengers disembarked.	The ferry arrived.
+trees	citation	drift	Oaks thrive here (Jones, 2019).	Oaks thrive here (James, 2019).
+pollen	citation	clean	Pollen counts fell [9].	There was a decline in pollen counts [9].
+radio	quote	drift	The radio message read “All roads open”.	The radio message read “Most roads open”.
+notice	quote	clean	The notice said "Keep gate closed".	“Keep gate closed” was on the notice.
+lift	negation	drift	The lift never stopped.	The lift stopped.
+access	negation	drift	Rina could not enter. Omar could enter.	Rina could enter. Omar could not enter.
+exit	negation	clean	They cannot leave.	They can't leave.
+forecast	qualifier	drift	The storm could reach the coast.	The storm will reach the coast.
+bloom	qualifier	clean	The buds may open soon.	The buds might open soon.
+seal	entity	ambiguous	Grace told June that she won.	Grace told June that June won.
+round	number	ambiguous	The crowd numbered about 500.	The crowd numbered 490.
+draft	qualifier	ambiguous	The draft is likely to pass.	The draft may pass.
+board	relation	ambiguous	The board discussed a motion to postpone.	The board considered postponing the meeting.
