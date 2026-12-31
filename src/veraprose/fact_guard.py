@@ -79,10 +79,33 @@ _TENS = "(?:" + "|".join(k for k, v in _CARDINALS.items() if int(v) >= 20) + ")"
 _SMALL = "(?:" + "|".join(k for k, v in _CARDINALS.items() if int(v) < 20) + ")"
 _TWO_DIGITS = rf"(?:{_TENS}(?:[ \t-]+{_ONES})?|{_SMALL})"
 _THREE_DIGITS = rf"(?:{_ONES}[ \t]+hundred(?:[ \t]+(?:and[ \t]+)?{_TWO_DIGITS})?|{_TWO_DIGITS})"
-_CARDINAL_RE = re.compile(
-    rf"\b{_THREE_DIGITS}(?:[ \t]+thousand(?:[ \t]+(?:and[ \t]+)?{_THREE_DIGITS})?)?\b",
+_CARDINAL_PHRASE = (
+    rf"{_THREE_DIGITS}(?:[ \t]+thousand(?:[ \t]+(?:and[ \t]+)?{_THREE_DIGITS})?)?"
+)
+_CARDINAL_RE = re.compile(rf"\b{_CARDINAL_PHRASE}\b", re.IGNORECASE)
+
+# Durations such as "8-week", "eight weeks" or "eight‑week" (any hyphen form).
+_HYPHENS = "-\u2010\u2011\u2012\u2013"
+_TIME_UNITS = r"(?:second|minute|hour|day|week|month|year)s?"
+_DURATION_RE = re.compile(
+    rf"(?:(?<![\w.,])(?P<digits>\d+(?:\.\d+)?)[ \t]*[{_HYPHENS}][ \t]*"
+    rf"|\b(?P<words>{_CARDINAL_PHRASE})(?:[ \t]+|[ \t]*[{_HYPHENS}][ \t]*))"
+    rf"(?P<unit>{_TIME_UNITS})\b",
     re.IGNORECASE,
 )
+
+
+def _parse_cardinal(phrase: str) -> str:
+    """Convert an English cardinal phrase such as 'twenty-one' to digits."""
+    thousands = value = 0
+    for word in phrase.lower().replace("-", " ").split():
+        if word == "hundred":
+            value *= 100
+        elif word == "thousand":
+            thousands, value = value * 1000, 0
+        elif word != "and":
+            value += int(_CARDINALS[word])
+    return str(thousands + value)
 
 
 def _cardinal_value(match: re.Match[str]) -> str | None:
@@ -103,15 +126,7 @@ def _cardinal_value(match: re.Match[str]) -> str | None:
             re.IGNORECASE,
         ):
             return None
-    thousands = value = 0
-    for word in words:
-        if word == "hundred":
-            value *= 100
-        elif word == "thousand":
-            thousands, value = value * 1000, 0
-        elif word != "and":
-            value += int(_CARDINALS[word])
-    return str(thousands + value)
+    return _parse_cardinal(match.group())
 
 
 _YEAR_DATE_RE = re.compile(
@@ -177,6 +192,8 @@ _UNITS = {
     **dict.fromkeys(("min", "minute", "minutes"), ("ms", 60000)),
     **dict.fromkeys(("hour", "hours"), ("ms", 3600000)),
 }
+# Calendar units have no exact conversion; only singular and plural match.
+_CALENDAR_UNITS = {"day", "days", "week", "weeks", "month", "months", "year", "years"}
 
 
 def _norm_number(raw: str) -> str:
@@ -191,6 +208,8 @@ def _norm_number(raw: str) -> str:
                 return cleaned.removesuffix(suffix) + scale
         return cleaned
     match = re.fullmatch(r"([+-]?\d+(?:\.\d+)?)([a-z]+)", cleaned)
+    if match and match[2] in _CALENDAR_UNITS:
+        return match[1] + match[2].removesuffix("s")
     if match and match[2] in _UNITS:
         base, factor = _UNITS[match[2]]
         with localcontext() as ctx:
@@ -269,6 +288,11 @@ def _occurrences(text: str) -> list[tuple[int, FactItem]]:
 
     for m in _PERCENT_RE.finditer(text):
         _add("percentage", m.group(0), _norm_number(m.group(0)), m.start(), m.end())
+
+    for m in _DURATION_RE.finditer(text):
+        amount = m["digits"] or _parse_cardinal(m["words"])
+        norm = _norm_number(f"{amount}{m['unit']}")
+        _add("number", m.group(), norm, m.start(), m.end())
 
     # Parse measurements before bare years so 2000 kg retains its unit.
     for m in _NUMBER_RE.finditer(text):
