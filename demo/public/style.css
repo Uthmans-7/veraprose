@@ -1,0 +1,61 @@
+@font-face{font-family:"Literata";src:url("/fonts/literata.woff2") format("woff2");font-weight:200 900;font-display:swap}
+@font-face{font-family:"Schibsted Grotesk";src:url("/fonts/schibsted-grotesk.woff2") format("woff2");font-weight:400 900;font-display:swap}
+:root{--sheet:#fff;--desk:#d9ecf3;--rule:#9ccfe0;--ink:#14274e;--soft:#43577a;--red:#c1121f;--blue:#0b61a4;
+  --ui:"Schibsted Grotesk",system-ui,sans-serif;--text:"Literata",Georgia,serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--desk);color:var(--ink);font:400 1rem/1.5 var(--ui)}
+.top,main{max-width:74rem;margin-inline:auto;padding-inline:clamp(1rem,4vw,2.5rem)}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;padding-block:1.25rem}
+.brand{font-weight:800;font-size:1.125rem}
+a{color:inherit;text-underline-offset:.2em}
+.intro{padding-block:clamp(1rem,4vw,2.5rem) 1.75rem}
+h1{font-size:clamp(2.125rem,5.6vw,4rem);line-height:1.02;letter-spacing:-.03em;font-weight:800;margin:0 0 1rem;max-width:17ch;text-wrap:balance}
+.intro p{font-size:1.125rem;max-width:58ch;margin:0}
+.sheets{display:grid;grid-template-columns:1fr 1fr;background:var(--sheet);border:1px solid var(--ink)}
+.sheet{display:flex;flex-direction:column;min-width:0}
+.sheet+.sheet{border-left:1px solid var(--rule)}
+.sheet-head{display:flex;justify-content:space-between;gap:1rem;padding:.75rem 1.25rem 0}
+label{font-weight:700}
+output{font-family:var(--ui);color:var(--soft);font-size:.875rem;font-variant-numeric:tabular-nums}
+output.over{color:var(--red);font-weight:700}
+textarea{flex:1;width:100%;min-height:15rem;border:0;resize:vertical;padding:.5rem 1.25rem 1.25rem;background:transparent;color:inherit;font:400 1.0625rem/1.65 var(--text)}
+.actions{display:flex;flex-wrap:wrap;gap:.75rem 1.25rem;align-items:center;margin-top:1.25rem}
+button{font:700 1rem/1 var(--ui);min-height:2.875rem;cursor:pointer;color:inherit}
+#check{background:var(--ink);color:#fff;border:0;border-radius:3px;padding:0 1.5rem}
+#check:hover{background:#21407d}
+#check:disabled{opacity:.6;cursor:progress}
+.quiet{background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:.2em;font-weight:500}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+textarea:focus-visible{outline-offset:-3px}
+.privacy{color:var(--soft);font-size:.9375rem;margin:.875rem 0 0;max-width:75ch}
+.results{margin-top:2.5rem}
+.results:empty{display:none}
+.proof{background:var(--sheet);border:1px solid var(--ink);padding:clamp(1.25rem,3vw,2.25rem) clamp(1.25rem,3vw,2.25rem) .5rem}
+h2{font-size:clamp(1.375rem,2.6vw,1.875rem);line-height:1.15;letter-spacing:-.015em;font-weight:800;margin:0}
+.summary{margin:.5rem 0 1.5rem;max-width:65ch}
+.findings{list-style:none;margin:0;padding:0}
+.finding{display:grid;grid-template-columns:11rem 1fr;gap:.375rem 2rem;padding-block:1.25rem;border-top:1px solid var(--rule)}
+.reason{font-weight:700;margin:0;line-height:1.4}
+.flag .reason{color:var(--red)}
+.review .reason{color:var(--blue)}
+.passage{margin:0;font:400 1.125rem/1.8 var(--text);max-width:68ch;overflow-wrap:anywhere;white-space:pre-wrap}
+del,ins{text-decoration-thickness:2px;text-decoration-skip-ink:none}
+.flag del,.flag ins{color:var(--red);text-decoration-color:var(--red)}
+.review del,.review ins{color:var(--blue);text-decoration-color:var(--blue)}
+del+ins{margin-left:.3em}
+ins{font-weight:700;text-underline-offset:.25em}
+ins.fact{text-decoration:none;border:2.5px solid var(--red);border-radius:55% 45% 50% 50%/60% 50% 55% 45%;padding:.05em .4em .1em;}
+.notes{grid-column:2;margin:.25rem 0 0;color:var(--soft);font-size:.9375rem;max-width:65ch}
+.error{border:2px solid var(--red);background:var(--sheet);padding:1rem 1.25rem;margin:0;font-weight:500}
+.limits{padding-block:3rem 4rem;max-width:44rem}
+.limits h2{font-size:1.25rem;margin-bottom:.5rem}
+.limits p{margin:0}
+.noscript{padding:1rem 2rem;font-weight:700}
+@media (max-width:46rem){
+  .sheets{grid-template-columns:1fr}
+  .sheet+.sheet{border-left:0;border-top:1px solid var(--rule)}
+  textarea{min-height:14rem}
+  .finding{grid-template-columns:1fr}
+  .notes{grid-column:1}
+  #check{width:100%}
+}

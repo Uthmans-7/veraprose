@@ -105,6 +105,12 @@ npx skills add Uthmans-7/veraprose
 
 ---
 
+## Public demo
+
+The [`demo`](demo) folder holds a small public page for comparing an original with a rewrite. It has no rewriting, API keys, custom URLs or storage, and each text is limited to 5,000 characters. It is separate from the local Studio, which should stay on your own machine.
+
+To deploy it on Vercel, import this repository, set the root directory to `demo` and leave the framework preset as "Other". `demo/requirements.txt` pins the VeraProse commit it runs, so update that commit when Core changes.
+
 ## Roadmap
 
 See the [roadmap](ROADMAP.md) for planned work.
