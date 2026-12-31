@@ -74,7 +74,43 @@ _CARDINALS.update(
         )
     }
 )
-_CARDINAL_RE = re.compile(r"\b(?:" + "|".join(_CARDINALS) + r")\b", re.IGNORECASE)
+_ONES = "(?:" + "|".join(k for k, v in _CARDINALS.items() if 1 <= int(v) < 10) + ")"
+_TENS = "(?:" + "|".join(k for k, v in _CARDINALS.items() if int(v) >= 20) + ")"
+_SMALL = "(?:" + "|".join(k for k, v in _CARDINALS.items() if int(v) < 20) + ")"
+_TWO_DIGITS = rf"(?:{_TENS}(?:[ \t-]+{_ONES})?|{_SMALL})"
+_CARDINAL_RE = re.compile(
+    rf"\b(?:{_ONES}[ \t]+hundred(?:[ \t]+(?:and[ \t]+)?{_TWO_DIGITS})?|{_TWO_DIGITS})\b",
+    re.IGNORECASE,
+)
+
+
+def _cardinal_value(match: re.Match[str]) -> str | None:
+    """Parse English integer phrases through 999. Abstain on likely pronoun uses."""
+    words = match.group().lower().replace("-", " ").split()
+    if words == ["one"]:
+        prefix = match.string[: match.start()]
+        following = match.string[match.end() :]
+        if re.search(
+            r"\b(no|the|which|this|that|each|some|any|another|only|someone|every)\s+$",
+            prefix,
+            re.IGNORECASE,
+        ):
+            return None
+        if not re.match(r"[ \t]+[a-z]", following, re.IGNORECASE) or re.match(
+            r"\s+(?:can|could|may|might|shall|should|will|would|must|is|was|does|did|has|had|who|that|which|never|always|ought|needs|knows|sees|wonders|expects|of)\b",
+            following,
+            re.IGNORECASE,
+        ):
+            return None
+    value = 0
+    for word in words:
+        if word == "hundred":
+            value *= 100
+        elif word != "and":
+            value += int(_CARDINALS[word])
+    return str(value)
+
+
 _YEAR_DATE_RE = re.compile(
     r"\b(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,\s*(?:19|20)\d{2})?|(?:19|20)\d{2})\b"
 )
@@ -257,7 +293,8 @@ def _occurrences(text: str) -> list[tuple[int, FactItem]]:
         _add("number", raw, _norm_number(raw), m.start(), m.end())
 
     for m in _CARDINAL_RE.finditer(text):
-        _add("number", m.group(), _CARDINALS[m.group().lower()], m.start(), m.end())
+        if (value := _cardinal_value(m)) is not None:
+            _add("number", m.group(), value, m.start(), m.end())
 
     for m in _HEDGE_RE.finditer(text):
         _add(
@@ -345,7 +382,6 @@ def verify_facts(original: str, rewritten: str) -> FactAuditReport:
 
     issues.extend(claim_issues(original, rewritten, source, candidate))
     anchor_change = bool(dropped) or any(i.kind.startswith("added_") for i in issues)
-
 
     # Epistemic qualifier / hedge preservation check
     qualifier_warnings: list[FactIssue] = []
