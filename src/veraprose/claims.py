@@ -138,6 +138,26 @@ def claim_issues(
                     f"Check whether {value} still belongs to {name}.",
                 )
 
+    # With multiple percentages, equal value counts cannot establish alignment.
+    # Allow whole independent sentences to move, but abstain on changed wording.
+    percentages = [it for _, it in source if it.kind == "percentage"]
+    if len(percentages) > 1 and not any(
+        i.kind == "attribution_changed" for i in issues
+    ):
+
+        def statements(text: str) -> Counter:
+            return Counter(
+                " ".join(part.split())
+                for part in re.split(r"(?<=[.!?])\s+", text.strip())
+            )
+
+        if statements(original) != statements(rewritten):
+            review(
+                "percentage_alignment",
+                ", ".join(it.value for it in percentages[:6]),
+                "Multiple percentages in edited text. Check each value against its original subject.",
+            )
+
     if len(_NEGATION.findall(original)) != len(_NEGATION.findall(rewritten)):
         review(
             "negation_changed",

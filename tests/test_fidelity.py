@@ -119,3 +119,24 @@ def test_retention_is_separate_from_decision():
 )
 def test_exact_conversion(first, second):
     assert verify_facts(first, second).decision == "clear"
+
+
+@pytest.mark.parametrize(
+    "source,candidate",
+    [
+        ("The share is 4.2%.", "The share is 14.2%."),
+        ("Funding was $4.5 million.", "Funding was $4.5 billion."),
+        ("The request took 400 ms.", "The request took 400 hours."),
+        ("Alice got 4% and Bob got 7%.", "Alice got 7% and Bob got 4%."),
+        ("Growth was 4% and inflation was 7%.", "Growth was 7% and inflation was 4%."),
+        ("4% versus 7%", "7% versus 4%"),
+        ("4% of adults and 7% of children", "4% of children and 7% of adults"),
+    ],
+)
+def test_owner_regressions(source, candidate):
+    assert verify_facts(source, candidate).decision != "clear"
+
+
+def test_whole_percentage_statements_can_move():
+    source = "Tea rose 2%. Coffee rose 6%."
+    assert verify_facts(source, "Coffee rose 6%. Tea rose 2%.").decision == "clear"
