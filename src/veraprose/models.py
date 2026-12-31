@@ -131,12 +131,19 @@ class FactIssue(BaseModel):
     message: str
 
 
+class SentenceReview(BaseModel):
+    original: str
+    edited: str
+    changed_words: str
+
+
 class FactAuditReport(BaseModel):
     """Verification report comparing source facts against rewritten text."""
 
     decision: Literal["clear", "flag", "review"] = "review"
     total_facts: int
     preserved_count: int
+    sentence_reviews: list[SentenceReview] = Field(default_factory=list)
     dropped_facts: list[FactItem] = Field(default_factory=list)
     qualifier_warnings: list[FactIssue] = Field(default_factory=list)
     issues: list[FactIssue] = Field(default_factory=list)

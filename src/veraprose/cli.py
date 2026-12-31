@@ -140,6 +140,11 @@ def clean_watermarks_cmd(
         typer.echo(cleaned)
 
 
+def _print_sentence_reviews(report):
+    for item in report.sentence_reviews:
+        console.print(f"Original  {item.original or '∅'}\nEdited    {item.edited or '∅'}\n{item.changed_words}", markup=False)
+
+
 @app.command()
 def facts(
     text: str | None = typer.Option(None, "--text", "-t", help="Source text."),
@@ -166,7 +171,10 @@ def facts(
                 title="VeraProse Fact Verification",
             )
         )
+        _print_sentence_reviews(report)
         for issue in report.issues:
+            if issue.kind == "content_changed":
+                continue
             console.print(f"  [{issue.severity.upper()}] {issue.message}", markup=False)
         return
 
@@ -288,6 +296,7 @@ def rewrite(
         f"[bold]Locked Markup:[/bold] {result.locked_markup_blocks}  |  "
         f"[bold]Repairs:[/bold] {result.repair_passes}"
     )
+    _print_sentence_reviews(result.fact_audit)
     for w in result.warnings:
         console.print(f"[yellow]Note:[/yellow] {w}")
 

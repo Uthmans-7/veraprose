@@ -7,7 +7,7 @@ from collections import Counter
 from decimal import Decimal, localcontext
 
 from veraprose.claims import claim_issues
-from veraprose.content_review import content_delta
+from veraprose.content_review import sentence_reviews
 from veraprose.models import FactAuditReport, FactIssue, FactItem, FactManifest
 
 _URL_RE = re.compile(r"https?://[^\s)\]>\"']+|www\.[^\s)\]>\"']+", re.IGNORECASE)
@@ -413,18 +413,15 @@ def verify_facts(original: str, rewritten: str) -> FactAuditReport:
     total_hard = len(hard_facts)
     preserved = total_hard - len(dropped)
 
-    if not anchor_change:
-        delta = content_delta(original, rewritten, source, candidate)
-        if delta:
-            limited = next((i for i in issues if i.kind == "limited_evidence"), None)
-            if limited:
-                limited.message += " " + delta
-            else:
-                review("content_changed", "unchanged meaning", delta)
+    sentences = sentence_reviews(original, rewritten, _occurrences)
+    if not anchor_change and not any(i.kind == "limited_evidence" for i in issues):
+        for sentence in sentences:
+            review("content_changed", "unchanged meaning", sentence.changed_words)
     decision = "flag" if anchor_change else "review" if issues else "clear"
 
     return FactAuditReport(
         decision=decision,
+        sentence_reviews=sentences,
         total_facts=total_hard,
         preserved_count=preserved,
         dropped_facts=dropped,

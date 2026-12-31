@@ -462,7 +462,15 @@
             }).join("")
           : `<span class="chip">No numeric/citation anchors detected</span>`;
 
-        $("factIssues").innerHTML = fa.issues.map((i) => `<div class="notice">• [${i.severity.toUpperCase()}] ${escapeHtml(i.message)}</div>`).join("");
+        $("factIssues").innerHTML = fa.issues.filter(i => i.kind !== "content_changed").map((i) => `<div class="notice">• [${i.severity.toUpperCase()}] ${escapeHtml(i.message)}</div>`).join("");
+        for (const sentence of fa.sentence_reviews) {
+          const row = document.createElement("div");
+          row.className = "notice";
+          row.style.whiteSpace = "pre-wrap";
+          row.textContent = ["Original  " + (sentence.original || "∅"),
+            "Edited  " + (sentence.edited || "∅"), sentence.changed_words].join("\n");
+          $("factIssues").appendChild(row);
+        }
         $("warningsBox").textContent = data.warnings.length
           ? data.warnings.join("\n")
           : `No automated warnings. Repair passes: ${data.repair_passes}. Length ratio: ${data.skeleton_comparison.length_ratio}x.`;
