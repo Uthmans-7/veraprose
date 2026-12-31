@@ -7,6 +7,7 @@ from collections import Counter
 from decimal import Decimal, localcontext
 
 from veraprose.claims import claim_issues
+from veraprose.content_review import content_delta
 from veraprose.models import FactAuditReport, FactIssue, FactItem, FactManifest
 
 _URL_RE = re.compile(r"https?://[^\s)\]>\"']+|www\.[^\s)\]>\"']+", re.IGNORECASE)
@@ -321,11 +322,22 @@ def verify_facts(original: str, rewritten: str) -> FactAuditReport:
 
     fidelity -= 8.0 * review_count
     fidelity = round(max(0.0, min(100.0, fidelity)), 1)
+    # Preserve existing check results for SDK clients. The decision also
+    # accounts for wording that cannot be verified by the original checks.
+    legacy_passed = not issues
+    if not anchor_change:
+        delta = content_delta(original, rewritten, source, candidate)
+        if delta:
+            limited = next((i for i in issues if i.kind == "limited_evidence"), None)
+            if limited:
+                limited.message += " " + delta
+            else:
+                review("content_changed", "unchanged meaning", delta)
     decision = "flag" if anchor_change else "review" if issues else "clear"
 
     return FactAuditReport(
         fidelity_score=fidelity,
-        passed=decision == "clear",
+        passed=legacy_passed,
         decision=decision,
         total_facts=total_hard,
         preserved_count=preserved,

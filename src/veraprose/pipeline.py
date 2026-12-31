@@ -246,7 +246,7 @@ def run_pipeline(
     fact_audit = verify_facts(prose_input, rewritten_masked)
     skeleton_comparison = compare_syntactic_skeleton(prose_input, rewritten_masked)
 
-    if not fact_audit.passed:
+    if fact_audit.decision != "clear":
         warnings.append(
             "Fact Guard found possible factual changes. Review the issue details before publishing."
         )

@@ -157,10 +157,10 @@ def facts(
         if as_json:
             typer.echo(report.model_dump_json(indent=2))
             return
-        status = "[green]No blocking changes detected[/green]" if report.passed else "[yellow]Review needed[/yellow]"
+        status = "[green]No blocking changes detected[/green]" if report.decision == "clear" else "[yellow]Review needed[/yellow]"
         console.print(
             Panel(
-                f"Fact Guard: {status}  |  Heuristic score: [bold]{report.fidelity_score}/100[/bold]\n"
+                f"Fact Guard: {status}\n"
                 f"Matched: {report.preserved_count}/{report.total_facts} hard anchors",
                 title="VeraProse Fact Verification",
             )
@@ -282,7 +282,7 @@ def rewrite(
     console.print(Panel(result.rewritten, title=f"Rewritten Output ({result.provider} / {result.model})"))
     console.print(
         f"[bold]AI-Tell Risk:[/bold] {result.audit_before.overall_risk_score:.1f} → {result.audit_after.overall_risk_score:.1f}  |  "
-        f"[bold]Fact Guard heuristic:[/bold] {result.fact_audit.fidelity_score:.1f}/100 ({result.fact_audit.decision.upper()})  |  "
+        f"[bold]Fact Guard:[/bold] {result.fact_audit.decision.upper()}  |  "
         f"[bold]Skeleton Sim:[/bold] {result.skeleton_comparison.function_word_skeleton_similarity:.2f}  |  "
         f"[bold]Locked Markup:[/bold] {result.locked_markup_blocks}  |  "
         f"[bold]Repairs:[/bold] {result.repair_passes}"

@@ -135,7 +135,7 @@ class FactAuditReport(BaseModel):
     """Verification report comparing source facts against rewritten text."""
 
     fidelity_score: float = Field(ge=0.0, le=100.0)
-    passed: bool
+    passed: bool = Field(description="Legacy check result only. Use decision for the final review verdict.")
     decision: Literal["clear", "flag", "review"] = "review"
     total_facts: int
     preserved_count: int

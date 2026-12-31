@@ -1,0 +1,8 @@
+group	category	label	source	rewrite
+sales-direction	direction	drift	Sales rose 10% in 2024.	Sales fell 10% in 2024.
+trial-deaths	direction	drift	The drug reduced deaths in 120 patients.	The drug increased deaths in 120 patients.
+treatment	polarity	drift	The treatment is safe for 90% of patients.	The treatment is unsafe for 90% of patients.
+capacity	bound	drift	The limit is at least 5 GB.	The limit is at most 5 GB.
+model-comparison	roles	drift	The model beat the baseline by 3 points.	The baseline beat the model by 3 points.
+api-logs	omission	drift	The API stores 30 days of logs. Users can delete them.	The API stores 30 days of logs.
+exposure	causality	drift	Exposure was associated with 12 cases.	Exposure caused 12 cases.
