@@ -9,7 +9,7 @@ from veraprose.neural_detector import (
     strip_invisible_watermarks,
 )
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 
 
 def test_watermark_forensics_detects_and_strips_hidden_chars_and_homoglyphs() -> None:
