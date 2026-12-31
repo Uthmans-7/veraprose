@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from veraprose.api import app
 from veraprose.providers import PROVIDERS, call_llm
 
-client = TestClient(app)
+client = TestClient(app, base_url="http://localhost")
 DUMMY = "test-only-placeholder"
 
 
