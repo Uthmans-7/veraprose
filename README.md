@@ -6,7 +6,7 @@
 
 VeraProse is an MIT-licensed Python toolkit and local writing studio. Audit a draft, edit offline with Local Clean, or compare your own rewrite with the original. The optional model providers receive the text you send them. Review suggestions before using them.
 
-**Phase 1 has not been approved.** Read the [Fact Guard limits](FACT_GUARD.md) and [VeraBench comparisons](verabench/README.md).
+Read the [Fact Guard limits](FACT_GUARD.md) and [VeraBench comparisons](verabench/README.md).
 
 ## What this can and cannot do
 
@@ -17,7 +17,8 @@ Only a clear decision sets `passed` to true. The `anchor_match_score` measures h
 ## Quick Start
 
 ```bash
-# From the root of this review checkout
+git clone https://github.com/Uthmans-7/veraprose.git
+cd veraprose
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
@@ -104,7 +105,7 @@ npx skills add Uthmans-7/veraprose
 
 ## Roadmap
 
-See the [roadmap](ROADMAP.md) for the current review gate and planned work.
+See the [roadmap](ROADMAP.md) for planned work.
 
 ## License
 

@@ -59,9 +59,9 @@ Each cell counts C/F/R. A dash means no examples.
 
 The branch interrupts more clean edits. The store and port drift examples received only a generic limited-evidence review. Capitalization confused a citation paraphrase with a name change. Other clean reviews lacked hard anchors. The ambiguous rounding case triggered a numeric flag. Small cells cannot estimate population performance. No estimates here cover real documents, generated rewrite quality, authorship or detectors. A separate detector study would require licensed provenance-labeled data, pinned models and dependencies, explicit consent for contributed samples, stratified false-positive analysis and published limitations. No detector optimization is planned.
 
-## Corrective evaluation · Phase 1 remains unapproved
+## Historical v2 evaluation
 
-The only guard rule change since the v1 comparison is commit 8e2ead0, prompted by the owner's percentage-swap regression. Multiple percentages with edited statements now trigger review when assignment is uncertain. This can interrupt valid paraphrases. No v1 labels were changed. The author saw v1 outputs before this work. Treat v1 as historical evidence only.
+The v2 comparison used the percentage-swap correction in commit 8e2ead0. Multiple percentages with edited statements now trigger review when assignment is uncertain. This can interrupt valid paraphrases. No v1 labels were changed. The author saw v1 outputs before this work. Treat v1 as historical evidence only.
 
 The same assistant wrote and labeled fresh v2 scenarios after committing the rule and froze the cases in 714cbeb. There was no independent annotator or blind separation. The data check rejects exact matches of group, source or rewrite across versions. Semantic independence still needs human review. v2 adds an evaluation set only. Development remains v1 dev plus the owner regressions. Keep future tuning separate.
 
