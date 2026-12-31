@@ -13,11 +13,11 @@ from pathlib import Path
 import veraprose
 from veraprose import verify_facts
 
-DATA = Path(__file__).parent / "v1"
+DATA = Path(__file__).parent
 
 
-def load(split):
-    with (DATA / f"{split}.tsv").open(encoding="utf-8", newline="") as stream:
+def load(split, version="v1"):
+    with (DATA / version / f"{split}.tsv").open(encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream, delimiter="\t"))
     if not rows or any(
         row["label"] not in {"drift", "clean", "ambiguous"} or not all(row.values())
@@ -84,23 +84,41 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split", choices=["dev", "heldout"], default="dev")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--version", choices=["v1", "v2"], default="v1")
+    parser.add_argument(
+        "--baseline", choices=["guard", "always-review"], default="guard"
+    )
     args = parser.parse_args()
-    rows = load(args.split)
-    digest = hashlib.sha256((DATA / f"{args.split}.tsv").read_bytes()).hexdigest()
+    if args.version == "v2" and args.split != "heldout":
+        parser.error("v2 contains a fresh holdout only. Use --split heldout.")
+    rows = load(args.split, args.version)
+    digest = hashlib.sha256(
+        (DATA / args.version / f"{args.split}.tsv").read_bytes()
+    ).hexdigest()
     timings = []
     for iteration in range(21):
         for row in rows:
             start = time.perf_counter_ns()
-            report = verify_facts(row["source"], row["rewrite"])
+            report = (
+                None
+                if args.baseline == "always-review"
+                else verify_facts(row["source"], row["rewrite"])
+            )
             elapsed = time.perf_counter_ns() - start
             if iteration:
                 timings.append(elapsed / 1000)
             else:
-                row["decision"] = classify(report)
-                row["issues"] = [issue.kind for issue in report.issues]
+                row["decision"] = classify(report) if report is not None else "review"
+                row["issues"] = (
+                    [issue.kind for issue in report.issues]
+                    if report is not None
+                    else ["always_review"]
+                )
     meta = {
         "module": veraprose.__file__,
         "split": args.split,
+        "version": args.version,
+        "baseline": args.baseline,
         "sha256": digest,
         "calls": len(timings),
         "median_us": round(statistics.median(timings), 1),

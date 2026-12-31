@@ -22,3 +22,28 @@ def test_development_drift_is_surfaced():
     for row in load("dev"):
         if row["label"] == "drift":
             assert verify_facts(row["source"], row["rewrite"]).decision != "clear", row
+
+
+def test_new_families_do_not_overlap():
+    old = load("dev") + load("heldout")
+    new = load("heldout", "v2")
+    for field in ("group", "source", "rewrite"):
+        assert {r[field] for r in new}.isdisjoint(r[field] for r in old)
+
+
+def test_always_review_control(monkeypatch, capsys):
+    import json
+
+    from verabench import __main__ as runner
+
+    def unexpected(*args):
+        raise AssertionError("Control must not invoke the guard")
+
+    monkeypatch.setattr(runner, "verify_facts", unexpected)
+    monkeypatch.setattr(
+        "sys.argv", ["verabench", "--baseline", "always-review", "--json"]
+    )
+    runner.main()
+    data = json.loads(capsys.readouterr().out)
+    assert all(row["decision"] == "review" for row in data["pairs"])
+    assert data["counts"]["drift"] == [0, 0, 12]
