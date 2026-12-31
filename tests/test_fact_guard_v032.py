@@ -87,3 +87,52 @@ def test_sara_to_ayesha_is_a_name_change(source: str, candidate: str) -> None:
     report = verify_facts(source, candidate)
     assert report.decision != "clear"
     assert "name_changed" in {issue.kind for issue in report.issues}
+
+
+def _fixture(pair_id: int) -> dict[str, str]:
+    """Load one pair from the recorded Groq fixture."""
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).parent / "fixtures" / "groq_real_v1.json"
+    pairs = json.loads(path.read_text(encoding="utf-8"))
+    return next(pair for pair in pairs if pair["id"] == pair_id)
+
+
+@pytest.mark.parametrize("pair_id", [1, 2, 5, 8])
+def test_merged_sentences_are_not_deletions(pair_id: int) -> None:
+    """Two source sentences merged into one align 2-to-1, not as deletions."""
+    pair = _fixture(pair_id)
+    reviews = verify_facts(pair["original"], pair["rewritten"]).sentence_reviews
+    assert all(r.original and r.edited for r in reviews), reviews
+
+
+def test_split_sentence_aligns_one_to_two() -> None:
+    """One source sentence split into two aligns 1-to-2."""
+    from veraprose.content_review import align_sentences
+
+    groups = align_sentences(
+        ["Intro here.", "The team shipped 4 apps and the users rated them 9."],
+        ["Intro here.", "The team shipped 4 apps.", "The users rated them 9."],
+    )
+    assert groups == [
+        (["Intro here."], ["Intro here."]),
+        (
+            ["The team shipped 4 apps and the users rated them 9."],
+            ["The team shipped 4 apps.", "The users rated them 9."],
+        ),
+    ]
+
+
+def test_merge_does_not_swallow_unrelated_sentence() -> None:
+    """A 2-to-1 merge needs both source sentences to contribute."""
+    from veraprose.content_review import align_sentences
+
+    groups = align_sentences(
+        ["Sales rose 4% in May.", "Rain fell all day."],
+        ["Sales rose 4% in May and June."],
+    )
+    assert groups == [
+        (["Sales rose 4% in May."], ["Sales rose 4% in May and June."]),
+        (["Rain fell all day."], []),
+    ]

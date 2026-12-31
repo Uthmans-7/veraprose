@@ -2,8 +2,8 @@
 
 import re
 from collections import Counter
+from collections.abc import Callable
 from difflib import SequenceMatcher
-from itertools import zip_longest
 
 from veraprose.models import FactItem, SentenceReview
 
@@ -82,21 +82,166 @@ def split_sentences(text: str) -> list[str]:
     return parts
 
 
-def sentence_reviews(original: str, edited: str, extract) -> list[SentenceReview]:
-    """Lock unchanged sentences first. Pair remaining runs in reading order."""
-    before, after = split_sentences(original), split_sentences(edited)
-    if Counter(before) == Counter(after):
-        return []
-    changes = []
+_ALIGN_STOPWORDS = frozenset(
+    [
+        "a", "an", "the", "of", "to", "in", "on", "at", "by", "for", "and",
+        "or", "but", "is", "are", "was", "were", "be", "been", "it", "its",
+        "this", "that", "these", "those", "as", "with", "from", "which", "who",
+        "has", "have", "had",
+    ]
+)
+_MIN_SIMILARITY = 0.25
+_MIN_CONTAINMENT = 0.3
+Group = tuple[list[str], list[str]]
+Extractor = Callable[[str], list[tuple[int, FactItem]]]
+
+
+def _content_stems(text: str, extract: Extractor | None = None) -> set[str]:
+    """Return content-word stems and anchor keys used to score alignment.
+
+    With ``extract``, numbers, dates and citations count by their normalized
+    value, so "40 ms" and "0.04 seconds" share a stem.
+    """
+    occurrences = extract(text) if extract else []
+    stems = set()
+    for key, word in _tokens(text, occurrences):
+        if key[0] != "word":
+            stems.add(f"{key[0]}:{key[1]}")
+            continue
+        word = word.lower()
+        if word.isalnum() and word not in _ALIGN_STOPWORDS:
+            stems.add(word if any(ch.isdigit() for ch in word) else word[:5])
+    return stems
+
+
+def _similarity(left: set[str], right: set[str]) -> float:
+    """Dice coefficient of two stem sets."""
+    if not left or not right:
+        return 0.0
+    return 2 * len(left & right) / (len(left) + len(right))
+
+
+def _containment(part: set[str], whole: set[str]) -> float:
+    """Share of ``part`` found in ``whole``."""
+    return len(part & whole) / len(part) if part else 0.0
+
+
+def _group_score(
+    left: list[set[str]], right: list[set[str]]
+) -> float | None:
+    """Score a candidate group of stem sets, or None if it is not a match."""
+    left_all, right_all = set().union(*left), set().union(*right)
+    similarity = _similarity(left_all, right_all)
+    if similarity < _MIN_SIMILARITY:
+        return None
+    # In a merge or split, each piece must contribute to the other side.
+    for parts, whole in ((left, right_all), (right, left_all)):
+        if len(parts) > 1 and any(
+            _containment(part, whole) < _MIN_CONTAINMENT for part in parts
+        ):
+            return None
+    return similarity * (len(left) + len(right))
+
+
+_MOVES = ((1, 1), (2, 1), (1, 2), (0, 1), (1, 0))
+
+
+def _pair_leftovers(groups: list[Group]) -> list[Group]:
+    """Pair unmatched deletions and insertions that share a gap, in order.
+
+    Sentences in the same slot with no shared content ("It is stable." and
+    "It is variable.") are still compared with each other.
+    """
+    merged: list[Group] = []
+    k = 0
+    while k < len(groups):
+        if groups[k][0] and groups[k][1]:
+            merged.append(groups[k])
+            k += 1
+            continue
+        stop = k
+        while stop < len(groups) and not (groups[stop][0] and groups[stop][1]):
+            stop += 1
+        lefts = [s for g in groups[k:stop] for s in g[0]]
+        rights = [s for g in groups[k:stop] for s in g[1]]
+        for index in range(max(len(lefts), len(rights))):
+            left = lefts[index : index + 1]
+            right = rights[index : index + 1]
+            if left and right:
+                merged.append((left, right))
+        merged.extend(([s], []) for s in lefts[len(rights) :])
+        merged.extend(([], [s]) for s in rights[len(lefts) :])
+        k = stop
+    return merged
+
+
+def _align_run(
+    before: list[str], after: list[str], extract: Extractor | None
+) -> list[Group]:
+    """Align one changed run monotonically with 1-1, 2-1, 1-2, 1-0 and 0-1 moves."""
+    n, m = len(before), len(after)
+    left_stems = [_content_stems(s, extract) for s in before]
+    right_stems = [_content_stems(s, extract) for s in after]
+    best = [[float("-inf")] * (m + 1) for _ in range(n + 1)]
+    step: list[list[tuple[int, int]]] = [[(0, 0)] * (m + 1) for _ in range(n + 1)]
+    best[0][0] = 0.0
+    for i in range(n + 1):
+        for j in range(m + 1):
+            for di, dj in _MOVES:
+                pi, pj = i - di, j - dj
+                if pi < 0 or pj < 0 or best[pi][pj] == float("-inf"):
+                    continue
+                score: float | None = 0.0
+                if di and dj:
+                    score = _group_score(left_stems[pi:i], right_stems[pj:j])
+                if score is not None and best[pi][pj] + score > best[i][j]:
+                    best[i][j] = best[pi][pj] + score
+                    step[i][j] = (di, dj)
+    groups: list[Group] = []
+    i, j = n, m
+    while i or j:
+        di, dj = step[i][j]
+        groups.append((before[i - di : i], after[j - dj : j]))
+        i, j = i - di, j - dj
+    return _pair_leftovers(groups[::-1])
+
+
+def align_sentences(
+    before: list[str], after: list[str], extract: Extractor | None = None
+) -> list[Group]:
+    """Pair sentences by similarity rather than position.
+
+    Identical sentences are locked first. Each changed run between them is
+    aligned so a merge (2-to-1) or split (1-to-2) is compared as one unit
+    instead of showing up as a full deletion plus an unrelated edit.
+    """
+    groups: list[Group] = []
     for op, a, b, c, d in SequenceMatcher(
         None, before, after, autojunk=False
     ).get_opcodes():
         if op == "equal":
+            groups.extend(([s], [s]) for s in before[a:b])
+        elif op == "replace":
+            groups.extend(_align_run(before[a:b], after[c:d], extract))
+        else:
+            groups.extend(([s], []) for s in before[a:b])
+            groups.extend(([], [s]) for s in after[c:d])
+    return groups
+
+
+def sentence_reviews(original: str, edited: str, extract) -> list[SentenceReview]:
+    """Lock unchanged sentences, align the rest by similarity, explain each pair."""
+    before, after = split_sentences(original), split_sentences(edited)
+    if Counter(before) == Counter(after):
+        return []
+    changes = []
+    for left_group, right_group in align_sentences(before, after, extract):
+        if left_group == right_group:
             continue
-        for left, right in zip_longest(before[a:b], after[c:d], fillvalue=""):
-            delta = content_delta(left, right, extract(left), extract(right))
-            if delta:
-                changes.append(
-                    SentenceReview(original=left, edited=right, changed_words=delta)
-                )
+        left, right = " ".join(left_group), " ".join(right_group)
+        delta = content_delta(left, right, extract(left), extract(right))
+        if delta:
+            changes.append(
+                SentenceReview(original=left, edited=right, changed_words=delta)
+            )
     return changes
