@@ -3,7 +3,6 @@
 from veraprose.models import RewriteRequest
 from veraprose.pipeline import run_pipeline
 
-
 DRAFT = (
     "Great question! In today's fast-paced digital world, it is important to note that "
     "our caching engine utilizes Redis to reduce latency by an estimated 42.5% (Lee, 2025). "
@@ -32,8 +31,8 @@ def test_pipeline_triggers_automatic_fact_repair_pass() -> None:
             return "Our Redis cache cuts latency by an estimated 42.5% and saves money every year.", "mock-4b"
         # Repair pass restores missing anchors cleanly
         return (
-            "By caching hot lookups in Redis, our service cuts latency by an estimated 42.5% (Lee, 2025) "
-            "and could save $12,000 annually.",
+            ("By caching hot lookups in Redis, our service cuts latency by an estimated 42.5% (Lee, 2025) "
+            "and could save $12,000 annually."),
             "mock-4b",
         )
 

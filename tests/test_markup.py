@@ -4,7 +4,6 @@ from veraprose.markup import restore_markup, shield_markup
 from veraprose.models import RewriteRequest
 from veraprose.pipeline import run_pipeline
 
-
 MARKDOWN_AND_LATEX = """---
 title: Latency Notes
 date: 2026-12-23

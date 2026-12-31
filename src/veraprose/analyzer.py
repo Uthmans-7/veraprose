@@ -246,7 +246,6 @@ def compute_stylometry(text: str, flagged_spans: list[FlaggedSpan]) -> Stylometr
     words = tokenize_words(text)
     sentences = split_sentences(text)
     word_count = len(words)
-    sentence_count = max(1, len(sentences)) if word_count > 0 else 0
 
     if word_count == 0:
         return StylometryMetrics(
@@ -489,7 +488,7 @@ def audit_text(
                 )
             )
         else:
-            for idx in range(0, len(sentences) - window_size + 1):
+            for idx in range(len(sentences) - window_size + 1):
                 chunk = " ".join(sentences[idx : idx + window_size])
                 windows.append(
                     WindowScore(

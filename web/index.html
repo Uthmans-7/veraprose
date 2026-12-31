@@ -286,7 +286,7 @@
         <div class="sub" id="mRiskSub">Paste text &amp; click Audit</div>
       </div>
       <div class="metric-card">
-        <div class="k">Fact Guard Fidelity</div>
+        <div class="k">Fact Guard heuristic</div>
         <div class="v" id="mFact">—</div>
         <div class="sub" id="mFactSub">Numbers, dates, citations, hedges</div>
       </div>
@@ -444,8 +444,8 @@
 
         const fa = data.fact_audit;
         $("mFact").className = `v ${fa.passed ? "good" : "bad"}`;
-        $("mFact").textContent = `${fa.fidelity_score.toFixed(0)}%`;
-        $("mFactSub").textContent = `${fa.preserved_count}/${fa.total_facts} hard anchors intact`;
+        $("mFact").textContent = `${fa.fidelity_score.toFixed(1)}/100`;
+        $("mFactSub").textContent = `${fa.preserved_count}/${fa.total_facts} anchors matched · ${fa.passed ? "Check meaning manually" : "Review needed"}`;
 
         $("mBurst").textContent = `${data.audit_before.metrics.burstiness_cv.toFixed(2)} → ${data.audit_after.metrics.burstiness_cv.toFixed(2)}`;
         $("mSkel").textContent = data.skeleton_comparison.function_word_skeleton_similarity.toFixed(2);
@@ -464,7 +464,7 @@
         $("factIssues").innerHTML = fa.issues.map((i) => `<div class="notice">• [${i.severity.toUpperCase()}] ${escapeHtml(i.message)}</div>`).join("");
         $("warningsBox").textContent = data.warnings.length
           ? data.warnings.join("\n")
-          : `All checks clean. Repair passes: ${data.repair_passes}. Length ratio: ${data.skeleton_comparison.length_ratio}x.`;
+          : `No automated warnings. Repair passes: ${data.repair_passes}. Length ratio: ${data.skeleton_comparison.length_ratio}x.`;
       } catch (err) {
         $("warningsBox").textContent = `Error: ${err.message}`;
       } finally {

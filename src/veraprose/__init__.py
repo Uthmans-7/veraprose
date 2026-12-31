@@ -32,7 +32,6 @@ from veraprose.voice import (
 __version__ = "0.2.0"
 
 __all__ = [
-    "__version__",
     "AuditReport",
     "FactAuditReport",
     "FactManifest",
@@ -43,6 +42,7 @@ __all__ = [
     "SkeletonComparison",
     "VoiceProfile",
     "WatermarkReport",
+    "__version__",
     "analyze_watermarks",
     "audit_text",
     "build_voice_profile",

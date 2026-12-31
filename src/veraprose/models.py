@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from typing import Literal
-from pydantic import BaseModel, Field
 
+from pydantic import BaseModel, Field
 
 Severity = Literal["high", "medium", "low"]
 RiskBand = Literal["low", "moderate", "elevated", "high"]
@@ -137,6 +137,7 @@ class FactAuditReport(BaseModel):
 
     fidelity_score: float = Field(ge=0.0, le=100.0)
     passed: bool
+    decision: Literal["clear", "flag", "review"] = "review"
     total_facts: int
     preserved_count: int
     dropped_facts: list[FactItem] = Field(default_factory=list)

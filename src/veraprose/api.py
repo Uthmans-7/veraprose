@@ -129,8 +129,9 @@ def api_list_voices() -> dict[str, Any]:
     for n in names:
         try:
             profiles.append(load_voice_profile(n).model_dump())
-        except Exception:
-            continue
+        except (OSError, ValueError):
+            # A corrupt profile should not hide the rest of the list.
+            pass
     return {"voices": profiles}
 
 

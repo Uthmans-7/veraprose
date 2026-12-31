@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Optional
 
 import typer
 from rich.console import Console
@@ -36,7 +35,7 @@ app.add_typer(voice_app, name="voice")
 console = Console()
 
 
-def _read_text_arg(text: Optional[str], file: Optional[Path]) -> str:
+def _read_text_arg(text: str | None, file: Path | None) -> str:
     if file is not None:
         return read_document(file)
     if text is not None:
@@ -48,8 +47,8 @@ def _read_text_arg(text: Optional[str], file: Optional[Path]) -> str:
 
 @app.command()
 def audit(
-    text: Optional[str] = typer.Option(None, "--text", "-t", help="Text to audit."),
-    file: Optional[Path] = typer.Option(
+    text: str | None = typer.Option(None, "--text", "-t", help="Text to audit."),
+    file: Path | None = typer.Option(  # noqa: B008 - Typer parameter metadata
         None, "--file", "-f", exists=True, help="Path to .txt, .md, .tex, .docx, or .pdf file."
     ),
     deep: bool = typer.Option(
@@ -124,9 +123,9 @@ def audit(
 
 @app.command("clean-watermarks")
 def clean_watermarks_cmd(
-    text: Optional[str] = typer.Option(None, "--text", "-t", help="Text to clean."),
-    file: Optional[Path] = typer.Option(None, "--file", "-f", exists=True, help="Input file."),
-    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Optional output file."),
+    text: str | None = typer.Option(None, "--text", "-t", help="Text to clean."),
+    file: Path | None = typer.Option(None, "--file", "-f", exists=True, help="Input file."),  # noqa: B008 - Typer parameter metadata
+    output: Path | None = typer.Option(None, "--output", "-o", help="Optional output file."),  # noqa: B008 - Typer parameter metadata
 ) -> None:
     """Detect and strip invisible Unicode watermarks and mixed-script homoglyphs offline."""
     content = _read_text_arg(text, file)
@@ -143,9 +142,9 @@ def clean_watermarks_cmd(
 
 @app.command()
 def facts(
-    text: Optional[str] = typer.Option(None, "--text", "-t", help="Source text."),
-    file: Optional[Path] = typer.Option(None, "--file", "-f", exists=True, help="Source file."),
-    verify_file: Optional[Path] = typer.Option(
+    text: str | None = typer.Option(None, "--text", "-t", help="Source text."),
+    file: Path | None = typer.Option(None, "--file", "-f", exists=True, help="Source file."),  # noqa: B008 - Typer parameter metadata
+    verify_file: Path | None = typer.Option(  # noqa: B008 - Typer parameter metadata
         None, "--verify", exists=True, help="Optional rewritten file to verify against source."
     ),
     as_json: bool = typer.Option(False, "--json", help="Emit raw JSON."),
@@ -158,16 +157,16 @@ def facts(
         if as_json:
             typer.echo(report.model_dump_json(indent=2))
             return
-        status = "[green]PASSED[/green]" if report.passed else "[red]FAILED[/red]"
+        status = "[green]No blocking changes detected[/green]" if report.passed else "[yellow]Review needed[/yellow]"
         console.print(
             Panel(
-                f"Fact Guard: {status}  |  Fidelity Score: [bold]{report.fidelity_score}/100[/bold]\n"
-                f"Preserved: {report.preserved_count}/{report.total_facts} hard anchors",
+                f"Fact Guard: {status}  |  Heuristic score: [bold]{report.fidelity_score}/100[/bold]\n"
+                f"Matched: {report.preserved_count}/{report.total_facts} hard anchors",
                 title="VeraProse Fact Verification",
             )
         )
         for issue in report.issues:
-            console.print(f"  [{issue.severity.upper()}] {issue.message}")
+            console.print(f"  [{issue.severity.upper()}] {issue.message}", markup=False)
         return
 
     manifest = extract_facts(source)
@@ -186,7 +185,7 @@ def facts(
 @voice_app.command("create")
 def voice_create(
     name: str = typer.Argument(..., help="Profile name (e.g., 'academic', 'blog')."),
-    files: list[Path] = typer.Argument(..., exists=True, help="One or more writing sample files."),
+    files: list[Path] = typer.Argument(..., exists=True, help="One or more writing sample files."),  # noqa: B008 - Typer parameter metadata
 ) -> None:
     """Extract and save a personal voice profile from your own writing samples."""
     samples = [read_document(p) for p in files]
@@ -241,17 +240,17 @@ def providers() -> None:
 
 @app.command()
 def rewrite(
-    text: Optional[str] = typer.Option(None, "--text", "-t", help="Draft text to rewrite."),
-    file: Optional[Path] = typer.Option(
+    text: str | None = typer.Option(None, "--text", "-t", help="Draft text to rewrite."),
+    file: Path | None = typer.Option(  # noqa: B008 - Typer parameter metadata
         None, "--file", "-f", exists=True, help="Input file (.txt, .md, .tex, .docx, .pdf)."
     ),
-    output: Optional[Path] = typer.Option(None, "--output", "-o", help="Write rewritten text to file."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Write rewritten text to file."),  # noqa: B008 - Typer parameter metadata
     provider: str = typer.Option("local-clean", "--provider", "-p", help="Provider ID (local-clean, ollama, openai, anthropic, gemini, groq, openrouter)."),
-    model: Optional[str] = typer.Option(None, "--model", "-m", help="Override default model for provider."),
-    mode: RewriteMode = typer.Option("balanced", "--mode", help="Editing mode: balanced, structural, academic, casual, minimal."),
-    voice: Optional[str] = typer.Option(None, "--voice", "-v", help="Saved voice profile name to match."),
-    api_key: Optional[str] = typer.Option(None, "--api-key", help="Optional BYOK API key."),
-    base_url: Optional[str] = typer.Option(None, "--base-url", help="Optional custom provider URL."),
+    model: str | None = typer.Option(None, "--model", "-m", help="Override default model for provider."),
+    mode: RewriteMode = typer.Option("balanced", "--mode", help="Editing mode: balanced, structural, academic, casual, minimal."),  # noqa: B008 - Typer parameter metadata
+    voice: str | None = typer.Option(None, "--voice", "-v", help="Saved voice profile name to match."),
+    api_key: str | None = typer.Option(None, "--api-key", help="Optional BYOK API key."),
+    base_url: str | None = typer.Option(None, "--base-url", help="Optional custom provider URL."),
     repair_passes: int = typer.Option(1, "--repair-passes", min=0, max=3, help="Max Fact Guard auto-repair passes."),
     preserve_markup: bool = typer.Option(True, "--preserve-markup/--no-preserve-markup", help="Lock Markdown code blocks/tables and LaTeX math/citations untouched."),
     as_json: bool = typer.Option(False, "--json", help="Emit full JSON result."),
@@ -283,7 +282,7 @@ def rewrite(
     console.print(Panel(result.rewritten, title=f"Rewritten Output ({result.provider} / {result.model})"))
     console.print(
         f"[bold]AI-Tell Risk:[/bold] {result.audit_before.overall_risk_score:.1f} → {result.audit_after.overall_risk_score:.1f}  |  "
-        f"[bold]Fact Fidelity:[/bold] {result.fact_audit.fidelity_score:.1f}/100 ({'PASS' if result.fact_audit.passed else 'CHECK'})  |  "
+        f"[bold]Fact Guard heuristic:[/bold] {result.fact_audit.fidelity_score:.1f}/100 ({result.fact_audit.decision.upper()})  |  "
         f"[bold]Skeleton Sim:[/bold] {result.skeleton_comparison.function_word_skeleton_similarity:.2f}  |  "
         f"[bold]Locked Markup:[/bold] {result.locked_markup_blocks}  |  "
         f"[bold]Repairs:[/bold] {result.repair_passes}"

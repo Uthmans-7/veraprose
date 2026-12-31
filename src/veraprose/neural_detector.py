@@ -13,6 +13,7 @@ import hashlib
 import math
 import re
 from collections import Counter
+from itertools import pairwise
 
 from veraprose.models import NeuralDetectorReport, WatermarkFinding, WatermarkReport
 
@@ -74,8 +75,8 @@ def _kgw_bigram_z_score(text: str, gamma: float = 0.5) -> float:
         return 0.0
     green = 0
     total = len(tokens) - 1
-    for prev_tok, cur_tok in zip(tokens, tokens[1:]):
-        digest = hashlib.sha256(f"{prev_tok}:{cur_tok}".encode("utf-8")).digest()
+    for prev_tok, cur_tok in pairwise(tokens):
+        digest = hashlib.sha256(f"{prev_tok}:{cur_tok}".encode()).digest()
         val = int.from_bytes(digest[:4], "big") / float(2**32)
         if val < gamma:
             green += 1

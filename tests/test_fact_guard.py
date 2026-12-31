@@ -2,7 +2,6 @@
 
 from veraprose.fact_guard import extract_facts, verify_facts
 
-
 SOURCE = (
     'According to (Smith et al., 2024) and [12], the trial enrolled 1,450 patients in 2023 '
     'at a cost of $4.5 million. The findings suggest an estimated 18.5% reduction in readmissions '

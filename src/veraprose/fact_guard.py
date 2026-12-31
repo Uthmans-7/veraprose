@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from decimal import Decimal, localcontext
 
+from veraprose.claims import claim_issues
 from veraprose.models import FactAuditReport, FactIssue, FactItem, FactManifest
 
 _URL_RE = re.compile(r"https?://[^\s)\]>\"']+|www\.[^\s)\]>\"']+", re.IGNORECASE)
@@ -17,16 +19,17 @@ _NARRATIVE_CITATION_RE = re.compile(
 )
 _QUOTE_RE = re.compile(r'["“]([^"”\n]{6,180})["”]')
 _CURRENCY_RE = re.compile(
-    r"(?:[$€£¥₹]\s*\d[\d,]*(?:\.\d+)?(?:\s*(?:thousand|million|billion|trillion|k|M|B))?)"
+    r"(?:[$€£¥₹]\s*\d+(?:,\d{3})*(?:\.\d+)?(?:\s*(?:thousand|million|billion|trillion|k|M|B)\b)?)"
 )
 _PERCENT_RE = re.compile(
-    r"\b\d+(?:\.\d+)?\s*(?:%|(?:percent|per\s+cent)\b)", re.IGNORECASE
+    r"(?<!\w)[+−-]?\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|(?:percent|per\s+cent)\b)",
+    re.IGNORECASE,
 )
 _YEAR_DATE_RE = re.compile(
     r"\b(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,\s*(?:19|20)\d{2})?|(?:19|20)\d{2})\b"
 )
 _NUMBER_RE = re.compile(
-    r"\b\d[\d,]*(?:\.\d+)?(?:\s*(?:ms|s|sec|seconds?|min|minutes?|hours?|days?|weeks?|months?|years?|KB|MB|GB|TB|km|m|cm|mm|kg|mg|g|lbs?|oz|Hz|MHz|GHz|kW|MW|px|°C|°F))?\b"
+    r"(?<!\w)[+−-]?\d+(?:,\d{3})*(?:\.\d+)?(?:\s*(?:ms|milliseconds?|s|sec|seconds?|min|minutes?|hours?|days?|weeks?|months?|years?|KB|MB|GB|TB|km|m|cm|mm|kg|mg|g|lbs?|oz|Hz|MHz|GHz|kW|MW|px|°C|°F))?\b"
 )
 
 _HEDGE_QUALIFIERS = (
@@ -71,43 +74,85 @@ def _snippet(text: str, start: int, end: int, pad: int = 32) -> str:
     return text[lo:hi].strip().replace("\n", " ")
 
 
+# Integer factors in the smallest supported base unit avoid float tolerances.
+_UNITS = {
+    "kg": ("mg", 1000000),
+    "g": ("mg", 1000),
+    "mg": ("mg", 1),
+    "km": ("mm", 1000000),
+    "m": ("mm", 1000),
+    "cm": ("mm", 10),
+    "mm": ("mm", 1),
+    **dict.fromkeys(("ms", "millisecond", "milliseconds"), ("ms", 1)),
+    **dict.fromkeys(("s", "sec", "second", "seconds"), ("ms", 1000)),
+    **dict.fromkeys(("min", "minute", "minutes"), ("ms", 60000)),
+    **dict.fromkeys(("hour", "hours"), ("ms", 3600000)),
+}
+
+
 def _norm_number(raw: str) -> str:
-    cleaned = raw.lower().replace(",", "").replace("per cent", "%").replace("percent", "%")
+    cleaned = (
+        raw.lower().replace(",", "").replace("per cent", "%").replace("percent", "%")
+    )
     cleaned = re.sub(r"\s+", "", cleaned)
+    cleaned = cleaned.replace("−", "-")
+    match = re.fullmatch(r"([+-]?\d+(?:\.\d+)?)([a-z]+)", cleaned)
+    if match and match[2] in _UNITS:
+        base, factor = _UNITS[match[2]]
+        with localcontext() as ctx:
+            ctx.prec = len(match[1]) + 8
+            return f"{(Decimal(match[1]) * factor).normalize():f}{base}"
     return cleaned
 
 
-def extract_facts(text: str) -> FactManifest:
+def _occurrences(text: str) -> list[tuple[int, FactItem]]:
     """Extract deterministic factual anchors (numbers, dates, citations, quotes, qualifiers)."""
-    items: list[FactItem] = []
+    items: list[tuple[int, FactItem]] = []
     occupied_spans: list[tuple[int, int]] = []
 
     def _overlaps(s: int, e: int) -> bool:
         return any(not (e <= os or s >= oe) for os, oe in occupied_spans)
 
-    def _add(kind: str, raw: str, norm: str, s: int, e: int, claim_span: bool = True) -> None:
+    def _add(
+        kind: str, raw: str, norm: str, s: int, e: int, claim_span: bool = True
+    ) -> None:
         if claim_span and _overlaps(s, e):
             return
         if claim_span:
             occupied_spans.append((s, e))
         items.append(
-            FactItem(
-                kind=kind,  # type: ignore[arg-type]
-                value=raw.strip(),
-                normalized=norm,
-                context=_snippet(text, s, e),
+            (
+                s,
+                FactItem(
+                    kind=kind,  # type: ignore[arg-type]
+                    value=raw.strip(),
+                    normalized=norm,
+                    context=_snippet(text, s, e),
+                ),
             )
         )
 
     # Order matters: most specific patterns claim spans first
     for m in _URL_RE.finditer(text):
-        _add("url", m.group(0), m.group(0).lower().rstrip(".,;"), m.start(), m.end())
+        _add("url", m.group(0), m.group(0).rstrip(".,;"), m.start(), m.end())
 
     for m in _AUTHOR_YEAR_CITATION_RE.finditer(text):
-        _add("citation", m.group(0), re.sub(r"\s+", " ", m.group(0).lower()), m.start(), m.end())
+        _add(
+            "citation",
+            m.group(0),
+            re.sub(r"\s+", " ", m.group(0).lower()),
+            m.start(),
+            m.end(),
+        )
 
     for m in _NARRATIVE_CITATION_RE.finditer(text):
-        _add("citation", m.group(0), re.sub(r"\s+", " ", m.group(0).lower()), m.start(), m.end())
+        _add(
+            "citation",
+            m.group(0),
+            re.sub(r"\s+", " ", m.group(0).lower()),
+            m.start(),
+            m.end(),
+        )
 
     for m in _BRACKET_CITATION_RE.finditer(text):
         _add("citation", m.group(0), re.sub(r"\s+", "", m.group(0)), m.start(), m.end())
@@ -115,7 +160,14 @@ def extract_facts(text: str) -> FactManifest:
     for m in _QUOTE_RE.finditer(text):
         inner = m.group(1).strip()
         if len(inner.split()) >= 2:
-            _add("quote", inner, re.sub(r"\s+", " ", inner.lower()), m.start(), m.end(), claim_span=False)
+            _add(
+                "quote",
+                inner,
+                re.sub(r"\s+", " ", inner),
+                m.start(),
+                m.end(),
+                claim_span=False,
+            )
 
     for m in _CURRENCY_RE.finditer(text):
         _add("currency", m.group(0), _norm_number(m.group(0)), m.start(), m.end())
@@ -123,8 +175,19 @@ def extract_facts(text: str) -> FactManifest:
     for m in _PERCENT_RE.finditer(text):
         _add("percentage", m.group(0), _norm_number(m.group(0)), m.start(), m.end())
 
+    # Parse measurements before bare years so 2000 kg retains its unit.
+    for m in _NUMBER_RE.finditer(text):
+        if m.group()[-1].isalpha() or "." in m.group():
+            _add("number", m.group(), _norm_number(m.group()), m.start(), m.end())
+
     for m in _YEAR_DATE_RE.finditer(text):
-        _add("year_date", m.group(0), re.sub(r"\s+", " ", m.group(0).lower()), m.start(), m.end())
+        _add(
+            "year_date",
+            m.group(0),
+            re.sub(r"\s+", " ", m.group(0).lower()),
+            m.start(),
+            m.end(),
+        )
 
     for m in _NUMBER_RE.finditer(text):
         raw = m.group(0).strip()
@@ -132,12 +195,24 @@ def extract_facts(text: str) -> FactManifest:
         _add("number", raw, _norm_number(raw), m.start(), m.end())
 
     for m in _HEDGE_RE.finditer(text):
-        _add("qualifier", m.group(0), m.group(0).lower(), m.start(), m.end(), claim_span=False)
+        _add(
+            "qualifier",
+            m.group(0),
+            m.group(0).lower(),
+            m.start(),
+            m.end(),
+            claim_span=False,
+        )
 
+    return items
+
+
+def extract_facts(text: str) -> FactManifest:
+    """Return the compact public manifest. Verification counts repeats separately."""
     # Deduplicate identical (kind, normalized) anchors for clean reporting
     deduped: list[FactItem] = []
     seen: set[tuple[str, str]] = set()
-    for it in items:
+    for _, it in _occurrences(text):
         key = (it.kind, it.normalized)
         if key not in seen:
             seen.add(key)
@@ -147,90 +222,83 @@ def extract_facts(text: str) -> FactManifest:
     return FactManifest(items=deduped, counts=counts)
 
 
-def _number_token_present(normalized_num: str, rewritten_text: str) -> bool:
-    """Check whether a normalized numeric/currency/percentage anchor survived rewriting."""
-    rew_compact = re.sub(r"\s+", "", rewritten_text.lower().replace(",", ""))
-    rew_compact = rew_compact.replace("percent", "%").replace("percent", "%")
-    if normalized_num in rew_compact:
-        return True
-    # Also allow numeric core match when unit wording changed (e.g. '400 ms' -> '400 milliseconds')
-    m = re.match(r"^([$€£¥₹]?\d+(?:\.\d+)?%?)", normalized_num)
-    if m:
-        core = m.group(1)
-        if core and core in rew_compact:
-            return True
-    return False
+def _unmatched(
+    left: list[tuple[int, FactItem]], right: list[tuple[int, FactItem]]
+) -> list[FactItem]:
+    remaining = Counter((it.kind, it.normalized) for _, it in right)
+    missing = []
+    for _, item in left:
+        if item.kind == "qualifier":
+            continue
+        key = item.kind, item.normalized
+        if remaining[key]:
+            remaining[key] -= 1
+        else:
+            missing.append(item)
+    return missing
+
+
+def _hedges(text: str) -> list[str]:
+    # Adjacent modal and adverb ("could potentially") express one hedge.
+    groups = []
+    end = -1
+    for match in _HEDGE_RE.finditer(text):
+        if end < 0 or text[end : match.start()].strip():
+            groups.append(match.group().lower())
+        end = match.end()
+    return groups
 
 
 def verify_facts(original: str, rewritten: str) -> FactAuditReport:
-    """Verify that atomic facts, citations, quotes, and epistemic qualifiers survived rewriting."""
-    manifest = extract_facts(original)
-    rew_lower = re.sub(r"\s+", " ", rewritten.lower())
-    rew_compact = re.sub(r"\s+", "", rewritten.lower())
+    """Flag observable differences for review. A clean result cannot establish truth."""
+    source = _occurrences(original)
+    candidate = _occurrences(rewritten)
+    hard_facts = [it for _, it in source if it.kind != "qualifier"]
+    orig_qualifiers = _hedges(original)
+    dropped = _unmatched(source, candidate)
+    issues = [
+        FactIssue(
+            kind=f"dropped_{it.kind}",
+            severity="critical",
+            expected=it.value,
+            message=f"Unmatched source {it.kind} '{it.value}' in '{it.context}'.",
+        )
+        for it in dropped
+    ]
 
-    hard_facts = [it for it in manifest.items if it.kind != "qualifier"]
-    orig_qualifiers = [it for it in manifest.items if it.kind == "qualifier"]
+    def review(kind: str, expected: str, message: str) -> None:
+        issues.append(
+            FactIssue(kind=kind, severity="warning", expected=expected, message=message)
+        )
 
-    dropped: list[FactItem] = []
-    issues: list[FactIssue] = []
+    for it in _unmatched(candidate, source):
+        review(
+            f"added_{it.kind}",
+            "source-supported anchor",
+            f"Check new or changed {it.kind} '{it.value}' in '{it.context}'.",
+        )
 
-    for item in hard_facts:
-        found = False
-        if item.kind in {"number", "percentage", "currency"}:
-            found = _number_token_present(item.normalized, rewritten)
-        elif item.kind == "citation":
-            if item.value.startswith("["):
-                found = item.normalized in rew_compact
-            else:
-                # For (Smith et al., 2024) or Smith et al. (2024), verify author surname + year
-                surname_m = re.search(r"([A-Za-z'-]+)", item.value)
-                year_m = re.search(r"(?:19|20)\d{2}", item.value)
-                found = bool(
-                    surname_m
-                    and year_m
-                    and surname_m.group(1).lower() in rew_lower
-                    and year_m.group(0) in rew_lower
-                )
-        elif item.kind == "year_date":
-            # Check exact normalized date or year + month prefix
-            if item.normalized in rew_lower:
-                found = True
-            else:
-                parts = item.normalized.replace(",", "").split()
-                found = all(p[:3] in rew_lower for p in parts)
-        elif item.kind == "quote":
-            found = item.normalized in rew_lower
-        elif item.kind == "url":
-            found = item.normalized in rew_lower
+    issues.extend(claim_issues(original, rewritten, source, candidate))
+    anchor_change = bool(dropped) or any(i.kind.startswith("added_") for i in issues)
 
-        if not found:
-            dropped.append(item)
-            issues.append(
-                FactIssue(
-                    kind=f"dropped_{item.kind}",
-                    severity="critical",
-                    expected=item.value,
-                    message=f"Missing {item.kind} '{item.value}' from original text (context: '{item.context}').",
-                )
-            )
+    review_count = len(issues) - len(dropped)
 
     # Epistemic qualifier / hedge preservation check
     qualifier_warnings: list[FactIssue] = []
-    rew_hedges = [m.group(0).lower() for m in _HEDGE_RE.finditer(rewritten)]
+    rew_hedges = _hedges(rewritten)
     orig_certainty = len(_CERTAINTY_OVERSTATEMENT_RE.findall(original))
     rew_certainty = len(_CERTAINTY_OVERSTATEMENT_RE.findall(rewritten))
 
-    if orig_qualifiers and len(rew_hedges) < max(1, len(orig_qualifiers) // 2):
-        missing_q = [q.value for q in orig_qualifiers if q.normalized not in rew_hedges]
-        if missing_q:
-            issue = FactIssue(
-                kind="qualifier_dropped",
-                severity="warning",
-                expected=", ".join(missing_q[:4]),
-                message=f"Hedge qualifiers dropped ({', '.join(missing_q[:4])}); verify tentative claims were not overstated.",
-            )
-            qualifier_warnings.append(issue)
-            issues.append(issue)
+    if orig_qualifiers and len(rew_hedges) < len(orig_qualifiers):
+        missing_q = list((Counter(orig_qualifiers) - Counter(rew_hedges)).elements())
+        issue = FactIssue(
+            kind="qualifier_dropped",
+            severity="warning",
+            expected=", ".join(missing_q[:4]),
+            message=f"Fewer hedges detected ({', '.join(missing_q[:4])}). Check the level of certainty.",
+        )
+        qualifier_warnings.append(issue)
+        issues.append(issue)
 
     if orig_qualifiers and rew_certainty > orig_certainty:
         issue = FactIssue(
@@ -251,12 +319,14 @@ def verify_facts(original: str, rewritten: str) -> FactAuditReport:
         base_ratio = (preserved / total_hard) * 100.0
         fidelity = base_ratio - (len(qualifier_warnings) * 5.0)
 
+    fidelity -= 8.0 * review_count
     fidelity = round(max(0.0, min(100.0, fidelity)), 1)
-    passed = len(dropped) == 0
+    decision = "flag" if anchor_change else "review" if issues else "clear"
 
     return FactAuditReport(
         fidelity_score=fidelity,
-        passed=passed,
+        passed=decision == "clear",
+        decision=decision,
         total_facts=total_hard,
         preserved_count=preserved,
         dropped_facts=dropped,
