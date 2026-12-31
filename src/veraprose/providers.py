@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -219,6 +220,18 @@ def resolve_model(provider: str, model: str | None) -> str:
     return model or spec.default_model
 
 
+@contextmanager
+def _provider_client(timeout: float):
+    """Keep transport URLs, provider bodies and reflected headers out of exceptions."""
+    try:
+        with httpx.Client(timeout=timeout, follow_redirects=False) as client:
+            yield client
+    except httpx.HTTPStatusError as error:
+        raise RuntimeError(f"Provider returned HTTP {error.response.status_code}.") from None
+    except Exception:  # noqa: BLE001 - sanitize transport and decoding failures at this boundary
+        raise RuntimeError("Provider request or response failed.") from None
+
+
 def call_llm(
     *,
     provider: str,
@@ -241,15 +254,20 @@ def call_llm(
     if provider == "local-clean":
         raise RuntimeError("local-clean does not invoke call_llm directly.")
 
-    resolved_key = api_key or (os.environ.get(spec.env_var) if spec.env_var else None)
     resolved_url = (base_url or spec.default_base_url or "").rstrip("/")
 
+    resolved_key = api_key
+    # Only the exact built-in destination can use server configuration.
+    if not resolved_key and spec.env_var and resolved_url == spec.default_base_url:
+        resolved_key = os.environ.get(spec.env_var)
     if not spec.local and not resolved_key:
+        if resolved_url != spec.default_base_url:
+            raise ValueError("Custom endpoints require an explicit API key.")
         raise ValueError(
             f"Provider '{provider}' requires an API key via --api-key or {spec.env_var}."
         )
 
-    with httpx.Client(timeout=timeout) as client:
+    with _provider_client(timeout) as client:
         if provider == "ollama":
             resp = client.post(
                 f"{resolved_url}/api/chat",
@@ -291,7 +309,7 @@ def call_llm(
         if provider == "gemini":
             resp = client.post(
                 f"{resolved_url}/v1beta/models/{resolved_model}:generateContent",
-                params={"key": resolved_key},
+                headers={"x-goog-api-key": resolved_key or ""},
                 json={
                     "systemInstruction": {"parts": [{"text": system_prompt}]},
                     "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
