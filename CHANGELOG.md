@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- Match yearless dates such as 27 April and April 27 and flag changed days or months.
+- Rename the audit display to Style pattern score. JSON fields and scoring remain unchanged.
+- Clarify that rewrite checks highlight possible factual changes for review.
+
 ## 0.3.0
 
 ### Breaking changes

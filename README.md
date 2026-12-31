@@ -6,6 +6,8 @@
 
 VeraProse is an MIT-licensed Python toolkit and local writing studio. Audit a draft, edit offline with Local Clean, or compare your own rewrite with the original. The optional model providers receive the text you send them. Review suggestions before using them.
 
+The **Style pattern score** summarizes local writing patterns on a 0–100 scale. It does not predict Turnitin or any other AI detector. The JSON fields `overall_risk_score`, `risk_band` and per-window `risk_score` retain their existing names.
+
 Read the [Fact Guard limits](FACT_GUARD.md) and [VeraBench comparisons](verabench/README.md).
 
 ## What this can and cannot do

@@ -94,7 +94,8 @@ def audit(
 
     console.print(
         Panel(
-            f"[bold {color}]AI-Tell Risk Score: {report.overall_risk_score:.1f} / 100 ({report.risk_band.upper()})[/bold {color}]\n"
+            f"[bold {color}]Style pattern score: {report.overall_risk_score:.1f} / 100 ({report.risk_band.upper()})[/bold {color}]\n"
+            "It does not predict Turnitin or any other AI detector.\n"
             f"Words: {report.metrics.word_count}  |  Sentences: {report.metrics.sentence_count}  |  "
             f"Avg Len: {report.metrics.avg_sentence_length}  |  Burstiness CV: {report.metrics.burstiness_cv}\n"
             f"Flesch Ease: {report.metrics.flesch_reading_ease}  |  FK Grade: {report.metrics.flesch_kincaid_grade}  |  "
@@ -290,11 +291,11 @@ def rewrite(
 
     console.print(Panel(result.rewritten, title=f"Rewritten Output ({result.provider} / {result.model})"))
     console.print(
-        f"[bold]AI-Tell Risk:[/bold] {result.audit_before.overall_risk_score:.1f} → {result.audit_after.overall_risk_score:.1f}  |  "
+        f"[bold]Style pattern score:[/bold] {result.audit_before.overall_risk_score:.1f} → {result.audit_after.overall_risk_score:.1f}  |  "
         f"[bold]Fact Guard:[/bold] {result.fact_audit.decision.upper()}  |  "
         f"[bold]Skeleton Sim:[/bold] {result.skeleton_comparison.function_word_skeleton_similarity:.2f}  |  "
         f"[bold]Locked Markup:[/bold] {result.locked_markup_blocks}  |  "
-        f"[bold]Repairs:[/bold] {result.repair_passes}"
+        f"[bold]Repairs:[/bold] {result.repair_passes}\nIt does not predict Turnitin or any other AI detector."
     )
     _print_sentence_reviews(result.fact_audit)
     for w in result.warnings:
