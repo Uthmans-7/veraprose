@@ -52,3 +52,12 @@ def test_pipeline_triggers_automatic_fact_repair_pass() -> None:
     assert res.fact_audit.fidelity_score == 100.0
     assert "$12,000" in calls[1]
     assert "(Lee, 2025)" in calls[1]
+
+
+def test_capitalize_only_after_removing_sentence_prefix():
+    from veraprose.providers import run_local_clean
+
+    assert run_local_clean("The cache is fast. Moreover, it is cheap.") == "The cache is fast. It is cheap."
+    assert run_local_clean("Moreover, iOS works. Ali et al. found issues, e.g. in apps.") == "iOS works. Ali et al. found issues, e.g. in apps."
+    assert run_local_clean("Data, moreover, it seems, varies. lowercase.") == "Data, it seems, varies. lowercase."
+    assert run_local_clean("These work! Additionally, iOS works.") == "These work! iOS works."

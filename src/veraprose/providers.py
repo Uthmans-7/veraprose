@@ -157,9 +157,24 @@ _OFFLINE_SAFE_SUBS: list[tuple[re.Pattern[str], str]] = [
 
 
 def _preserve_case_sub(pattern: re.Pattern[str], replacement: str, text: str) -> str:
+    if not replacement:
+        pieces = []
+        end = 0
+        for match in pattern.finditer(text):
+            pieces.append(text[end:match.start()])
+            end = match.end()
+            prefix = text[:match.start()].rstrip()
+            # Only a deletion may expose a sentence start. Preserve mixed-case words.
+            if (
+                (not prefix or prefix.endswith((".", "!", "?")))
+                and not prefix.lower().endswith(("et al.", "e.g.", "i.e."))
+                and re.match(r"[a-z]+\b", text[end:])
+            ):
+                pieces.append(text[end].upper())
+                end += 1
+        return "".join([*pieces, text[end:]])
+
     def _repl(match: re.Match[str]) -> str:
-        if not replacement:
-            return ""
         src = match.group(0)
         if src and src[0].isupper() and replacement[0].islower():
             return replacement[0].upper() + replacement[1:]
@@ -180,9 +195,6 @@ def run_local_clean(text: str) -> str:
         out = content
         for pat, repl in _OFFLINE_SAFE_SUBS:
             out = _preserve_case_sub(pat, repl, out)
-        # Only capitalize a new first word exposed by removing a prefix.
-        if content[0].isupper() and out.strip() and not content.startswith(out.split()[0]) and re.match(r"[a-z]+\b", out):
-            out = out[0].upper() + out[1:]
         lines.append(line[:start] + out + line[start + len(content):])
     return "".join(lines)
 
