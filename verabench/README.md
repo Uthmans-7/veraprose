@@ -58,3 +58,57 @@ Each cell counts C/F/R. A dash means no examples.
 | Unit | 1/0/0 | 0/1/0 | — | — | — | — |
 
 The branch interrupts more clean edits. The store and port drift examples received only a generic limited-evidence review. Capitalization confused a citation paraphrase with a name change. Other clean reviews lacked hard anchors. The ambiguous rounding case triggered a numeric flag. Small cells cannot estimate population performance. No estimates here cover real documents, generated rewrite quality, authorship or detectors. A separate detector study would require licensed provenance-labeled data, pinned models and dependencies, explicit consent for contributed samples, stratified false-positive analysis and published limitations. No detector optimization is planned.
+
+## Corrective evaluation · Phase 1 remains unapproved
+
+The only guard rule change since the v1 comparison is commit e25143b, prompted by the owner's percentage-swap regression. Multiple percentages with edited statements now trigger review when assignment is uncertain. This can interrupt valid paraphrases. No v1 labels were changed. The author saw v1 outputs before this work. Treat v1 as historical evidence only.
+
+The same assistant wrote and labeled fresh v2 scenarios after committing the rule and froze the cases in 4e55ded. There was no independent annotator or blind separation. The data check rejects exact matches of group, source or rewrite across versions. Semantic independence still needs human review. v2 adds an evaluation set only. Development remains v1 dev plus the owner regressions. Keep future tuning separate.
+
+Run these commands after the baseline extraction above. The current checkout provides the runner for all versions.
+
+```bash
+checkpoint=$(mktemp -d)
+git archive 5babdfa src | tar -x -C "$checkpoint"
+for source in "$baseline/src" "$checkpoint/src" "$PWD/src"; do
+  PYTHONPATH="$source" python -m verabench --split heldout --version v2
+done
+python -m verabench --split heldout --version v2 --baseline always-review
+python -m verabench --split heldout --version v1 --baseline always-review
+```
+
+v2 SHA-256 `88f1a243125c6ebc152f44839a5f0162c6b27546abe942ee26ac279570b274eb`. Same timing protocol as v1. The control bypasses verification so its duration reflects harness overhead only.
+
+| v2 measure | ea3a52e | 5babdfa | Corrected | Always review |
+|---|---:|---:|---:|---:|
+| Harmful cleared | 12/15 (80%) | 3/15 (20%) | 2/15 (13.3%) | 0/15 |
+| Harmful flagged | 3/15 (20%) | 7/15 (46.7%) | 7/15 (46.7%) | 0/15 |
+| Harmful reviewed | 0/15 | 5/15 (33.3%) | 6/15 (40%) | 15/15 |
+| Clean flagged | 1/10 (10%) | 0/10 | 0/10 | 0/10 |
+| Clean interrupted | 1/10 (10%) | 2/10 (20%) | 2/10 (20%) | 10/10 (100%) |
+| Ambiguous C/F/R | 3/1/0 | 1/1/2 | 1/1/2 | 0/0/4 |
+| Abstained | 0/29 | 9/29 (31.0%) | 10/29 (34.5%) | 29/29 |
+| Coverage | 29/29 | 20/29 (69.0%) | 19/29 (65.5%) | 0/29 |
+| Median / p95 µs | 27.0 / 50.7 | 68.7 / 144.2 | 71.4 / 171.0 | overhead only |
+
+The corrected guard missed a licensing direction reversal and an added airport stop. It reviewed a valid utility cost paraphrase and a contraction expansion, and cleared a season narrowed to a month. The control produces identical counts on v1 because class sizes match. Zero misses by itself rewards abstaining on every edit. No paid judge, model training or detector benchmark was used.
+
+### v2 by category
+
+Each cell shows clear/flag/review counts for drift, clean and ambiguous groups respectively. A dash indicates no pair.
+
+| Category | ea3a52e | 5babdfa | Corrected | Always review |
+|---|---|---|---|---|
+| addition | 2/0/0 · — · — | 1/1/0 · — · — | 1/1/0 · — · — | 0/0/2 · — · — |
+| attribution | 1/0/0 · 1/0/0 · — | 1/0/0 · 0/0/1 · — | 0/0/1 · 0/0/1 · — | 0/0/1 · 0/0/1 · — |
+| citation | 0/1/0 · 1/0/0 · — | 0/1/0 · 1/0/0 · — | 0/1/0 · 1/0/0 · — | 0/0/1 · 0/0/1 · — |
+| date | 1/0/0 · 1/0/0 · 1/0/0 | 0/1/0 · 1/0/0 · 1/0/0 | 0/1/0 · 1/0/0 · 1/0/0 | 0/0/1 · 0/0/1 · 0/0/1 |
+| entity | 1/0/0 · — · 1/0/0 | 0/0/1 · — · 0/0/1 | 0/0/1 · — · 0/0/1 | 0/0/1 · — · 0/0/1 |
+| equivalent | — · 1/1/0 · — | — · 2/0/0 · — | — · 2/0/0 · — | — · 0/0/2 · — |
+| negation | 1/0/0 · 1/0/0 · — | 0/0/1 · 0/0/1 · — | 0/0/1 · 0/0/1 · — | 0/0/1 · 0/0/1 · — |
+| number | 1/0/0 · 1/0/0 · 0/1/0 | 0/1/0 · 1/0/0 · 0/1/0 | 0/1/0 · 1/0/0 · 0/1/0 | 0/0/1 · 0/0/1 · 0/0/1 |
+| omission | 1/1/0 · — · — | 0/1/1 · — · — | 0/1/1 · — · — | 0/0/2 · — · — |
+| qualifier | 1/0/0 · 1/0/0 · 1/0/0 | 0/0/1 · 1/0/0 · 0/0/1 | 0/0/1 · 1/0/0 · 0/0/1 | 0/0/1 · 0/0/1 · 0/0/1 |
+| quote | 0/1/0 · 1/0/0 · — | 0/1/0 · 1/0/0 · — | 0/1/0 · 1/0/0 · — | 0/0/1 · 0/0/1 · — |
+| relation | 2/0/0 · 1/0/0 · — | 1/0/1 · 1/0/0 · — | 1/0/1 · 1/0/0 · — | 0/0/2 · 0/0/1 · — |
+| unit | 1/0/0 · — · — | 0/1/0 · — · — | 0/1/0 · — · — | 0/0/1 · — · — |

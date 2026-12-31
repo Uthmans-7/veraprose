@@ -28,3 +28,11 @@ Only clear sets the legacy `passed` field to true. Earlier qualifier warnings co
 - English capitalization, nearby names, simple verb triples, negation and hedge counts provide limited evidence. Review signals can miss implied changes, pronouns, scope, multi-clause edits, changed predicates and qualitative omissions alongside unchanged anchors. Unanchored changed prose defaults to review. A review can reflect lack of evidence alone. Equivalent phrasing can trigger false alarms.
 - The rewrite pipeline checks masked prose. Markup restoration has separate warnings. Existing model repair can run for hard changes, markup or structural triggers. Uncertainty alone does not initiate a repair. Inspect the final text and issues. Local Clean uses offline pattern edits.
 - The [v1 evaluation](verabench/README.md) covers guard decisions only. Next, audit review causes with independent readers and new examples, especially name false alarms, clause alignment and unanchored text. Keep v1 frozen. A future packaged install should include Studio assets and test a clean wheel outside the checkout. No PDF review workflow was added here.
+
+## Corrective review
+
+Repeated percentages are especially difficult to align. When several percentages appear, changed statements can cause a manual review even if values are retained. Moving intact sentences is permitted. A change in qualitative meaning or a new claim can still go unnoticed alongside an unchanged anchor. See the v2 misses in the benchmark report.
+
+The wheel now packages Studio. Local Clean shields supported markup before Unicode cleanup and retains joiners. Ollama uses an explicit endpoint first, then OLLAMA_HOST, then the built-in default. The unsupported KGW proxy field was removed from API and CLI reports.
+
+The optional Binoculars implementation now uses the performer for observed-token loss and the observer distribution as the soft target for performer logits over all positions in a single unpadded input. See the upstream [detector](https://github.com/ahans30/Binoculars/blob/main/binoculars/detector.py) and [metrics](https://github.com/ahans30/Binoculars/blob/main/binoculars/metrics.py). Only the calculation order was tested with mocks. Real model behavior, tokenizer compatibility and calibration remain unverified.
