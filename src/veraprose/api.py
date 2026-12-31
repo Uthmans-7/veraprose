@@ -5,9 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from veraprose import __version__
@@ -42,10 +44,17 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=["http://127.0.0.1:8000", "http://localhost:8000"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    if request.url.path == "/api/rewrite":
+        return JSONResponse({"detail": "Invalid rewrite request."}, status_code=422)
+    return await request_validation_exception_handler(request, exc)
 
 
 class TextPayload(BaseModel):
@@ -141,7 +150,7 @@ def api_list_voices() -> dict[str, Any]:
 def api_rewrite(payload: RewriteRequest) -> RewriteResult:
     try:
         return run_pipeline(payload)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Provider request failed: {exc}") from exc
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Check provider settings and supply an explicit key for custom cloud endpoints.") from None
+    except Exception:  # noqa: BLE001 - external error details must stay private
+        raise HTTPException(status_code=502, detail="Provider request failed.") from None

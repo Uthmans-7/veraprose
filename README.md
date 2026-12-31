@@ -6,7 +6,7 @@
 
 VeraProse is an MIT-licensed Python toolkit and local writing studio. Audit a draft, edit offline with Local Clean, or compare your own rewrite with the original. The optional model providers receive the text you send them. Review suggestions before using them.
 
-**Phase 1 has not been approved.** Read the [Fact Guard limits](FACT_GUARD.md) and [VeraBench comparisons](verabench/README.md). On 29 new synthetic pairs the corrected guard cleared 2 of 15 harmful edits and referred 10 pairs for review. It cannot establish truth or authorship. Credential handling fixes remain on a separate review branch. Keep this checkout local and use Local Clean for review.
+**Phase 1 has not been approved.** Read the [Fact Guard limits](FACT_GUARD.md) and [VeraBench comparisons](verabench/README.md). On 29 new synthetic pairs the corrected guard cleared 2 of 15 harmful edits and referred 10 pairs for review. It cannot establish truth or authorship. Keep this checkout local and use Local Clean for review.
 
 ## Quick Start
 
