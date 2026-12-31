@@ -25,7 +25,8 @@ TOOLS: list[dict[str, Any]] = [
         "name": "audit_prose",
         "description": (
             "Audit text locally for AI writing patterns, burstiness (sentence-length variation), "
-            "readability, sliding-window risk, and hidden Unicode/homoglyph watermarks."
+            "readability, sliding windows, and hidden Unicode/homoglyph watermarks. "
+            "The Style pattern score summarizes local patterns. It does not predict Turnitin or any other AI detector."
         ),
         "inputSchema": {
             "type": "object",

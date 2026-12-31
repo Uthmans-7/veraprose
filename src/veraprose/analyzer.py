@@ -394,7 +394,7 @@ def find_flagged_spans(text: str) -> list[FlaggedSpan]:
 
 
 def _score_segment(text: str) -> float:
-    """Compute a 0–100 local AI-pattern risk score for a segment or document."""
+    """Compute a 0–100 local style pattern score for a segment or document."""
     spans = find_flagged_spans(text)
     m = compute_stylometry(text, spans)
     if m.word_count == 0:

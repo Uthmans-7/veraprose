@@ -35,7 +35,7 @@ class FlaggedSpan(BaseModel):
 
 
 class WindowScore(BaseModel):
-    """Risk score for an overlapping sliding sentence window."""
+    """Style pattern score for an overlapping sliding sentence window."""
 
     window_index: int
     start_sentence: int
@@ -96,7 +96,9 @@ class NeuralDetectorReport(BaseModel):
 class AuditReport(BaseModel):
     """Full local multi-signal audit of an input text."""
 
-    overall_risk_score: float = Field(ge=0.0, le=100.0)
+    overall_risk_score: float = Field(
+        ge=0.0, le=100.0, description="Style pattern score (0–100). It does not predict Turnitin or any other AI detector."
+    )
     risk_band: RiskBand
     metrics: StylometryMetrics
     flagged_spans: list[FlaggedSpan] = Field(default_factory=list)
