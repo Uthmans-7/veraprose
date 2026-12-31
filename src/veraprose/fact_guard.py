@@ -27,7 +27,7 @@ _PERCENT_RE = re.compile(
     re.IGNORECASE,
 )
 _DAY_FIRST = re.compile(
-    r"\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)\s+((?:19|20)\d{2})\b"
+    r"\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December)(?:\s+((?:19|20)\d{2}))?\b"
 )
 _CARDINALS = {
     word: str(n)
@@ -278,7 +278,7 @@ def _occurrences(text: str) -> list[tuple[int, FactItem]]:
     for m in _DAY_FIRST.finditer(text):
         day, month, year = m.groups()
         _add(
-            "year_date", m.group(), f"{month.lower()} {day}, {year}", m.start(), m.end()
+            "year_date", m.group(), f"{month.lower()} {day}" + (f", {year}" if year else ""), m.start(), m.end()
         )
 
     for m in _YEAR_DATE_RE.finditer(text):
