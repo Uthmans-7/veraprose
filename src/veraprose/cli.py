@@ -26,7 +26,7 @@ from veraprose.voice import (
 
 app = typer.Typer(
     name="veraprose",
-    help="VeraProse — Local-first AI writing auditor, personal voice matcher, and fact-locked naturalizer.",
+    help="VeraProse — Local-first AI writing auditor, personal voice matcher, and prose editor with factual review.",
     no_args_is_help=True,
 )
 voice_app = typer.Typer(help="Create and inspect personal author voice profiles.")
@@ -255,7 +255,7 @@ def rewrite(
     preserve_markup: bool = typer.Option(True, "--preserve-markup/--no-preserve-markup", help="Lock Markdown code blocks/tables and LaTeX math/citations untouched."),
     as_json: bool = typer.Option(False, "--json", help="Emit full JSON result."),
 ) -> None:
-    """Run the 3-pass Structure-First, Markup-Safe, Fact-Locked VeraProse rewriting pipeline."""
+    """Rewrite a draft and review markup and factual changes."""
     content = _read_text_arg(text, file)
     voice_profile = load_voice_profile(voice) if voice else None
 

@@ -2,22 +2,16 @@
 
 [![CI](https://github.com/Uthmans-7/veraprose/actions/workflows/ci.yml/badge.svg)](https://github.com/Uthmans-7/veraprose/actions/workflows/ci.yml)
 
-> **Open-source, local-first AI writing auditor, personal voice matcher, markup shield, MCP server, and fact-locked prose naturalizer.**
+> Improve writing, protect meaning, and keep the author in control.
 
-Most AI humanizers force a bad trade-off: aggressive tools mangle grammar and silently corrupt numbers/citations, while conservative rewriters leave intact the exact AI syntactic skeletons flagged by modern detectors.
+VeraProse is an MIT-licensed Python toolkit and local writing studio. Audit a draft, edit offline with Local Clean, or compare your own rewrite with the original. The optional model providers receive the text you send them. Review suggestions before using them.
 
-**VeraProse** solves this with a transparent, privacy-first **3-pass pipeline**:
-1. **Local Multi-Signal Auditor & Watermark Forensics** — Sliding-window paragraph risk scoring, burstiness (sentence-length CV), Flesch readability, 12+ categories of AI writing tells, **content-masked syntactic-skeleton similarity**, zero-dependency invisible Unicode/homoglyph watermark detection & cleaning, and optional zero-shot **Binoculars + Fast-DetectGPT** neural scoring (`veraprose[ml]`).
-2. **Markup-Safe Shield** — Locks YAML frontmatter, Markdown fenced/inline code, tables, link URLs, LaTeX math (`$...$`, `$$...$$`, environments), and LaTeX commands (`\cite{}`, `\ref{}`, `\label{}`) behind sentinel tokens and restores them byte-for-byte.
-3. **Personal Voice Profiler + Atomic Fact Guard** — Matches your own writing cadence from 1–5 samples while deterministically locking numbers, percentages, currencies, dates, citations (`[1]`, `(Smith et al., 2024)`, `Smith et al. (2024)`), quotes, URLs, and epistemic hedges (*"estimated"*, *"suggests"*, *"may"*), triggering an automatic bounded repair pass if any anchor is dropped.
-
----
+**Phase 1 review branch.** The [Fact Guard implementation note](FACT_GUARD.md) explains the SDK, report fields and limitations. [VeraBench v1](verabench/README.md) compares this branch with the v0.2.0 source. On 29 synthetic pairs, the branch referred 15 for manual review, including four clean paraphrases. These checks cannot guarantee meaning or identify authorship.
 
 ## Quick Start
 
 ```bash
-git clone https://github.com/Uthmans-7/veraprose.git
-cd veraprose
+# From the root of this review checkout
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
@@ -34,11 +28,14 @@ veraprose audit --file draft.md --deep      # Adds local Binoculars + Fast-Detec
 veraprose clean-watermarks --file draft.md  # Strips hidden zero-width & homoglyph watermarks
 ```
 
-### 2. Extract & verify atomic factual anchors
+### 2. Compare the source with an edited draft
 ```bash
-veraprose facts --file draft.md
-veraprose facts --file draft.md --verify rewritten.md
+printf '%s\n' 'Lea hired Ivan in 2018.' > example-edit.txt
+veraprose facts --text 'Ivan hired Lea in 2018.' --verify example-edit.txt --json
+python -m verabench
 ```
+
+The example matches the year but reports a possible role reversal. Check the decision and issues even when all anchors match.
 
 ### 3. Build your personal voice profile
 ```bash
@@ -48,7 +45,7 @@ veraprose voice list
 
 ### 4. Rewrite with Ollama (local), BYOK cloud models, or offline `local-clean`
 ```bash
-# 100% offline deterministic cleanup (no LLM required, preserves Markdown/LaTeX automatically)
+# Offline pattern cleanup with markup protection enabled by default
 veraprose rewrite --file paper.tex --provider local-clean
 
 # Local Ollama model with personal voice + Fact Guard repair
@@ -60,6 +57,9 @@ veraprose rewrite --file draft.md --provider gemini --mode academic --voice my-s
 ```
 
 ### 5. Launch the Local Web Studio (or Docker Compose)
+
+Open http://127.0.0.1:8000 after starting the server. Paste text, keep Local Clean selected and click Audit Locally or Naturalize + Verify Facts. Studio currently accepts pasted text. The optional CLI document loaders extract text only.
+
 ```bash
 veraprose serve --port 8000
 
@@ -96,11 +96,7 @@ npx skills add Uthmans-7/veraprose
 
 ## Roadmap
 
-See [ROADMAP.md](./ROADMAP.md) for the full 4-phase plan:
-- **Phase 1 (Done / v0.1.0):** Core local stylometry auditor, Atomic Fact Guard, Voice Profiler, Multi-Pass Pipeline, CLI, FastAPI + Web Studio.
-- **Phase 2 (Done / v0.2.0):** Markup-safe Markdown/LaTeX shield, `.docx`/`.pdf` loaders, watermark forensics & optional Binoculars/Fast-DetectGPT neural scoring, stdio MCP server (`veraprose-mcp`), `SKILL.md`, Docker Compose, and GitHub Actions CI.
-- **Phase 3 (Next / v0.3.x):** Open `VeraBench` benchmark suite & multilingual expansion.
-- **Phase 4 (v1.0.0):** Open-weight reverse-synthetic SFT + GRPO fine-tuned local GGUF model (4B–8B, Q6_K/Q8_0).
+See the [roadmap](ROADMAP.md) for the current review gate and planned work.
 
 ## License
 

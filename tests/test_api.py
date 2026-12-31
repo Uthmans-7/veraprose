@@ -53,3 +53,12 @@ def test_audit_facts_voice_and_rewrite_endpoints() -> None:
     body = rewrite_res.json()
     assert body["fact_audit"]["passed"] is True
     assert body["audit_after"]["overall_risk_score"] < body["audit_before"]["overall_risk_score"]
+
+
+def test_studio_script_controls_are_present():
+    import re
+
+    html = client.get("/").text
+    controls = set(re.findall(r'\$\("([^"]+)"\)', html))
+    assert "preserveMarkup" in controls
+    assert controls <= set(re.findall(r'id="([^"]+)"', html))

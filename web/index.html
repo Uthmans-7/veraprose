@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VeraProse Studio — Fact-Locked AI Writing Naturalizer & Auditor</title>
+  <title>VeraProse Studio — Local writing and factual review</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236c8cff'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='15' fill='%230b0d12'%3EVP%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
@@ -293,12 +293,12 @@
       <div class="metric-card">
         <div class="k">Burstiness (CV)</div>
         <div class="v" id="mBurst">—</div>
-        <div class="sub">Target natural range: 0.42–0.70</div>
+        <div class="sub" id="mWmSub">Sentence length variation</div>
       </div>
       <div class="metric-card">
         <div class="k">Skeleton Similarity</div>
         <div class="v" id="mSkel">—</div>
-        <div class="sub">Lower = genuine structural rewrite</div>
+        <div class="sub" id="mSkelSub">Structure comparison</div>
       </div>
     </section>
 
@@ -308,7 +308,7 @@
           <span>Source Draft</span>
           <button class="btn-secondary" style="padding:4px 10px;font-size:12px" id="btnSample">Load Sample AI Draft</button>
         </div>
-        <textarea id="inputText" placeholder="Paste your draft here to audit AI tells, lock factual anchors, and rewrite naturally..."></textarea>
+        <textarea id="inputText" placeholder="Paste your draft here to audit AI tells, check factual anchors, and rewrite naturally..."></textarea>
         <div class="heatmap" id="heatmap">Highlighted AI-tell spans will appear here after auditing.</div>
       </div>
 
@@ -333,6 +333,7 @@
 
       <div class="card voice-box">
         <h3>Personal Voice Sample (Optional — Few-Shot Style Match)</h3>
+        <label><input type="checkbox" id="preserveMarkup" checked /> Preserve markup</label>
         <label for="voiceSample">Paste 1–2 paragraphs written in your real voice</label>
         <textarea id="voiceSample" placeholder="Optional: paste something you personally wrote so the LLM matches your sentence length, rhythm, and formality..."></textarea>
       </div>
@@ -394,7 +395,7 @@
         const wm = audit.watermark_report;
         $("mWmSub").textContent = wm.has_hidden_artifacts
           ? `Watermarks: ${wm.invisible_char_count} hidden, ${wm.homoglyph_word_count} homoglyphs`
-          : `Watermarks: Clean · Target CV 0.42–0.70`;
+          : `No hidden artifacts detected`;
       }
       renderHeatmap(text, audit.flagged_spans);
 

@@ -35,7 +35,7 @@ WEB_INDEX_PATH = Path(__file__).resolve().parents[2] / "web" / "index.html"
 app = FastAPI(
     title="VeraProse API",
     version=__version__,
-    description="Local-first AI writing auditor, personal voice matcher, and fact-locked naturalizer.",
+    description="Local-first AI writing auditor, personal voice matcher, and prose editor with factual review.",
 )
 
 app.add_middleware(
