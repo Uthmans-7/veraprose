@@ -22,8 +22,9 @@ def test_verify_facts_passes_when_anchors_and_hedges_preserved() -> None:
         'documented at https://example.org/study.'
     )
     report = verify_facts(SOURCE, good_rewrite)
-    assert report.passed is False
-    assert report.decision == "review"
+    # 0.3.2: reworded sentences need review only when a check gives a reason.
+    assert report.passed is True
+    assert report.decision == "clear"
     assert report.anchor_match_score >= 95.0
     assert report.dropped_facts == []
 
@@ -45,6 +46,6 @@ def test_narrative_citation_extraction_and_verification() -> None:
     manifest = extract_facts(text)
     citations = [i.value for i in manifest.items if i.kind == "citation"]
     assert citations == ["Smith et al. (2024)"]
-    assert verify_facts(text, "Smith et al. (2024) found a 14.5% drop in latency.").passed is False
-    assert verify_facts(text, "Smith et al. (2024) found a 14.5% drop in latency.").decision == "review"
+    same = "Smith et al. (2024) found a 14.5% drop in latency."
+    assert verify_facts(text, same).decision == "clear"  # same claim, reworded
     assert verify_facts(text, "A recent paper found a 14.5% drop in latency.").passed is False

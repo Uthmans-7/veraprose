@@ -25,7 +25,6 @@ def test_fixture_shape() -> None:
     assert [p["id"] for p in _pairs("safe")] == [2, 5, 6, 7, 8, 10]
 
 
-@pytest.mark.xfail(strict=True, reason="Fact Guard upgrades pending")
 @pytest.mark.parametrize("pair", _pairs("meaning_changed"), ids=lambda p: p["id"])
 def test_meaning_changes_are_caught(pair: dict[str, Any]) -> None:
     """Each meaning change is reviewed or flagged with the expected reason."""
@@ -34,7 +33,6 @@ def test_meaning_changes_are_caught(pair: dict[str, Any]) -> None:
     assert pair["expected_reason"] in {issue.kind for issue in report.issues}
 
 
-@pytest.mark.xfail(strict=True, reason="Fact Guard upgrades pending")
 def test_safe_rewrites_mostly_pass() -> None:
     """At least five of the six safe rewrites come out clear."""
     passed = [

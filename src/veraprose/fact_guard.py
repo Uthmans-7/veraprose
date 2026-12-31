@@ -7,7 +7,8 @@ from collections import Counter
 from decimal import Decimal, localcontext
 
 from veraprose.claims import claim_issues
-from veraprose.content_review import sentence_reviews
+from veraprose.content_review import comparison_keys, sentence_reviews
+from veraprose.meaning_checks import group_issues
 from veraprose.models import FactAuditReport, FactIssue, FactItem, FactManifest
 
 _URL_RE = re.compile(r"https?://[^\s)\]>\"']+|www\.[^\s)\]>\"']+", re.IGNORECASE)
@@ -440,10 +441,20 @@ def verify_facts(original: str, rewritten: str) -> FactAuditReport:
     total_hard = len(hard_facts)
     preserved = total_hard - len(dropped)
 
+    # A changed sentence needs review only when a targeted check gives a reason.
     sentences = sentence_reviews(original, rewritten, _occurrences)
-    if not anchor_change and not any(i.kind == "limited_evidence" for i in issues):
+    if not any(i.kind == "limited_evidence" for i in issues):
+
+        def keys(text: str) -> list[tuple[str, str]]:
+            return comparison_keys(text, _occurrences)
+
         for sentence in sentences:
-            review("content_changed", "unchanged meaning", sentence.changed_words)
+            reasons = group_issues(sentence.original, sentence.edited, original, keys)
+            if not reasons:
+                continue
+            issues.extend(reason.to_fact_issue() for reason in reasons)
+            if not anchor_change:
+                review("content_changed", "unchanged meaning", sentence.changed_words)
     decision = "flag" if anchor_change else "review" if issues else "clear"
 
     return FactAuditReport(

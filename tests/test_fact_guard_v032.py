@@ -175,3 +175,44 @@ def test_moved_or_unmatched_percentages_are_flagged(
 ) -> None:
     """A swapped or unmatched percentage still raises the warning."""
     assert "percentage_alignment" in _kinds(source, candidate)
+
+
+@pytest.mark.parametrize(
+    "source,candidate,kind",
+    [
+        ("Absences fell 18%.", "Absences fell 18% during the year.", "detail_added"),
+        ("Farmers shifted dates by 12 days.", "Farmers moved dates forward by 12 days.",
+         "detail_added"),
+        ("Adults must pay £9.", "Adults are generally charged £9.",
+         "obligation_weakened"),
+        ("Staff must log 5 calls.", "Staff log 5 calls.", "obligation_weakened"),
+        ("The site also added 6 rooms.", "The site now includes 6 rooms.",
+         "change_verb_changed"),
+        ("We removed 30 files.", "We kept 30 files.", "change_verb_changed"),
+    ],
+)
+def test_meaning_checks_give_reasons(source: str, candidate: str, kind: str) -> None:
+    """Each new review check reports its own reason."""
+    report = verify_facts(source, candidate)
+    assert report.decision == "review", report.issues
+    assert kind in {issue.kind for issue in report.issues}
+
+
+@pytest.mark.parametrize(
+    "source,candidate",
+    [
+        (
+            "It may cut costs by $4,000 per year.",
+            "It may shave $4,000 off annual costs.",
+        ),
+        ("Only 11 of 960 calls were missed.", "Just 11 of 960 calls were missed."),
+        ("Setup fell from 5 days to 2 days.", "Setup dropped from 5 days to 2 days."),
+        ("We removed 3,150 records.", "After eliminating 3,150 records, we began."),
+        ("Each bus travels up to 280 km.", "Each vehicle can travel up to 280 km."),
+        ("Tea rose 2% and coffee rose 6%.", "Coffee rose 6% and tea rose 2%."),
+    ],
+)
+def test_safe_paraphrases_clear(source: str, candidate: str) -> None:
+    """Paraphrases that keep every checked property come out clear."""
+    report = verify_facts(source, candidate)
+    assert report.decision == "clear", report.issues

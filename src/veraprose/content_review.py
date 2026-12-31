@@ -8,6 +8,7 @@ from difflib import SequenceMatcher
 from veraprose.models import FactItem, SentenceReview
 
 _WORD = re.compile(r"\w+(?:['’]\w+)*|[<>≤≥=±↑↓?！!]")
+Extractor = Callable[[str], list[tuple[int, FactItem]]]
 _SIMPLE_PASSIVE = re.compile(r"\b([A-Z][a-z]+) was ([a-z]+ed) by ([A-Z][a-z]+)\b")
 
 
@@ -23,6 +24,11 @@ def _tokens(text: str, occurrences: list[tuple[int, FactItem]]):
         cursor = start + len(item.value)
     for word in _WORD.findall(text[cursor:]):
         yield ("word", word), word
+
+
+def comparison_keys(text: str, extract: Extractor) -> list[tuple[str, str]]:
+    """Word and anchor keys in reading order, as used for word-level diffs."""
+    return [key for key, _ in _tokens(text, extract(text))]
 
 
 def _statements(text: str) -> Counter:
@@ -93,7 +99,6 @@ _ALIGN_STOPWORDS = frozenset(
 _MIN_SIMILARITY = 0.25
 _MIN_CONTAINMENT = 0.3
 Group = tuple[list[str], list[str]]
-Extractor = Callable[[str], list[tuple[int, FactItem]]]
 
 
 def _content_stems(text: str, extract: Extractor | None = None) -> set[str]:

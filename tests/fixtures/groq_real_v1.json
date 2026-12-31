@@ -6,7 +6,7 @@
     "rewritten": "Remote work has become central to modern organizations. A 2023 survey of 1,200 employees suggests that 64% prefer hybrid schedules, and managers reported an 18% drop in overall absences during the year.",
     "model": "openai/gpt-oss-120b",
     "recorded_decision": "review",
-    "expected_reason": "added_detail",
+    "expected_reason": "detail_added",
     "note": "adds 'during the year'"
   },
   {
@@ -24,7 +24,7 @@
     "rewritten": "Climate change is among the most urgent challenges we face today. In the region, average temperatures rose by 1.4 °C between 1990 and 2020 (Khan et al., 2021). These warming trends have prompted farmers to move planting dates forward by roughly 12 days.",
     "model": "openai/gpt-oss-120b",
     "recorded_decision": "review",
-    "expected_reason": "added_detail",
+    "expected_reason": "detail_added",
     "note": "adds 'forward'"
   },
   {

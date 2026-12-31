@@ -54,8 +54,8 @@ def test_audit_facts_voice_and_rewrite_endpoints() -> None:
     )
     assert rewrite_res.status_code == 200
     body = rewrite_res.json()
-    assert body["fact_audit"]["passed"] is False
-    assert body["fact_audit"]["decision"] == "review"
+    # Local Clean only trims filler, so the claims are unchanged (0.3.2).
+    assert body["fact_audit"]["decision"] == "clear"
     assert (
         body["audit_after"]["overall_risk_score"]
         < body["audit_before"]["overall_risk_score"]
