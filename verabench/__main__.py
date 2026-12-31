@@ -84,7 +84,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--split", choices=["dev", "heldout"], default="dev")
     parser.add_argument("--json", action="store_true")
-    parser.add_argument("--version", choices=["v1", "v2"], default="v1")
+    parser.add_argument("--version", choices=["v1", "v2", "v3"], default="v1")
     parser.add_argument(
         "--baseline", choices=["guard", "always-review"], default="guard"
     )

@@ -47,3 +47,31 @@ def test_always_review_control(monkeypatch, capsys):
     data = json.loads(capsys.readouterr().out)
     assert all(row["decision"] == "review" for row in data["pairs"])
     assert data["counts"]["drift"] == [0, 0, 12]
+
+
+def test_v3_has_distinct_families_and_balanced_examples():
+    import re
+
+    from veraprose.fact_guard import extract_facts
+
+    old = load("dev") + load("heldout") + load("heldout", "v2") + load("dev", "v3")
+    new = load("heldout", "v3")
+    assert {r["group"] for r in old}.isdisjoint(r["group"] for r in new)
+    seen = {r[k] for r in old for k in ("source", "rewrite")}
+    assert all(r[k] not in seen for r in new for k in ("source", "rewrite"))
+    safe = [r for r in new if r["label"] == "clean"]
+    assert len(safe) >= 20 and all(
+        re.search(r"\d", r[k]) for r in safe for k in ("source", "rewrite")
+    )
+    drift = [r for r in new if r["label"] == "drift"]
+    assert len(drift) >= 20
+
+    def anchors(text):
+        return sorted((x.kind, x.value) for x in extract_facts(text).items)
+
+    unchanged = [
+        r
+        for r in drift
+        if anchors(r["source"]) and anchors(r["source"]) == anchors(r["rewrite"])
+    ]
+    assert 2 * len(unchanged) >= len(drift)

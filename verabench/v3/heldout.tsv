@@ -1,0 +1,51 @@
+group	category	label	source	rewrite
+riverbank	direction	drift	The river retreated 6 m overnight.	The river advanced 6 m overnight.
+busdepot	time	drift	The last shuttle leaves before 8 pm.	The last shuttle leaves after 8 pm.
+reimbursement	bound	drift	Reimbursement covers up to 45% of tuition.	Reimbursement covers no less than 45% of tuition.
+orchestra	roles	drift	The conductor paid the violinist $235.	The violinist paid the conductor $235.
+refrigeration	polarity	drift	Samples remain usable for 48 hours.	Samples remain unusable for 48 hours.
+fencing	scope	drift	Only volunteers received 3 passes each.	Volunteers received only 3 passes each.
+mortgage	omission	drift	The rate is 6%. It resets annually.	The rate is 6%.
+aquifer	causality	drift	Engineers linked the spill to 17 dry wells.	Engineers proved the spill dried 17 wells.
+admission	addition	drift	Visitors enter through door 8.	Visitors enter through door 8 without identification.
+maternity	unit	drift	Leave lasts 16 weeks.	Leave lasts 16 days.
+museumloan	entity	drift	The vase belongs to Florence and was exhibited in 1974.	The vase belongs to Milan and was exhibited in 1974.
+patrol	negation	drift	The guards did not inspect hangar 9.	The guards did inspect hangar 9.
+sawmill	condition	drift	The mill opens at 7 if the roads are clear.	The mill opens at 7 even if the roads are blocked.
+sandstone	citation	drift	The carving spans 5 panels [22].	The carving spans 5 panels [23].
+classroom	quote	drift	Page 81 reads “Leave no trace”.	Page 81 reads “Leave a trace”.
+supply	comparison	drift	The pump moves 90 L per minute.	The pump moves 90 L per hour.
+airlock	modality	drift	Crews must wait 18 minutes.	Crews can wait 18 minutes.
+transport	currency	drift	The bid was £8 million.	The bid was £8 thousand.
+flock	number	drift	The census counted 152 nests.	The census counted 125 nests.
+petition	date	drift	Signatures are due by October 9, 2028.	Signatures are due by October 19, 2028.
+allocation	attribution	drift	Research gets 63% and operations gets 37%.	Research gets 37% and operations gets 63%.
+rainfall	direction	drift	Rainfall changed by +12 mm.	Rainfall changed by -12 mm.
+ordinance	punctuation	drift	Article 4 permits entry.	Article 4 permits entry?
+enrolment	logic	drift	Applicants need a degree and 2 references.	Applicants need a degree or 2 references.
+shutter	equivalent	clean	The shutter opens for 250 ms.	The shutter opens for 0.25 seconds.
+canteen	number	clean	Lunch costs £12.	The price of lunch is £12.
+auction	currency	clean	The winning offer was $7.8 million.	The winning offer was $7.8M.
+theatre	date	clean	The premiere took place on 9 February 2011.	The premiere took place on February 9, 2011.
+harbour	roles	clean	Nina trained Ravi in 2015.	Ravi was trained by Nina in 2015.
+volcano	citation	clean	Hart et al. (2016) recorded 44 tremors.	The team recorded 44 tremors (Hart et al., 2016).
+reservoir	number	clean	The reservoir holds 26,000 litres.	The reservoir holds 26000 litres.
+cafe	negation	clean	The café is not open at 4 am.	The café isn't open at 4 am.
+geology	equivalent	clean	The slab weighs 750 g.	The slab weighs 0.75 kg.
+errata	reordering	clean	Chapter 6 has 2 errors. Chapter 7 has 4 errors.	Chapter 7 has 4 errors. Chapter 6 has 2 errors.
+gardening	quantity	clean	The orchard contains 63 plum trees.	There are 63 plum trees in the orchard.
+tariff	percentage	clean	The tariff is 13 percent.	The tariff is 13%.
+stove	bound	clean	Keep the oven below 175°C.	The oven should stay under 175°C.
+pharmacy	condition	clean	If it rains, 11 couriers will be on duty.	11 couriers will be on duty if it rains.
+warehousing	quantity	clean	Each bay fits 8 pallets.	Each bay has space for 8 pallets.
+booklet	quote	clean	The heading on page 5 reads “Annual review”.	The heading on page 5 reads "Annual review".
+orchid	qualifier	clean	Flowering takes about 14 days.	Flowering takes roughly 14 days.
+camp	time	clean	The camp runs for 72 hours.	The camp lasts 72 hours.
+publisher	roles	clean	The editor approved 42 pages.	42 pages were approved by the editor.
+recycling	direction	clean	Waste declined by 19%.	Waste fell by 19%.
+parade	quantity	clean	The parade included 16 bands.	16 bands took part in the parade.
+locker	equivalent	clean	The locker measures 1.2 m across.	The locker measures 120 cm across.
+discount	ambiguity	ambiguous	The discount is nearly 15%.	The discount is 14.9%.
+chapter	ambiguity	ambiguous	The manual covers 6 modules including setup.	The manual covers setup plus 5 other modules.
+tournament	ambiguity	ambiguous	Robin met Taylor in 2008 when they won.	Robin met Taylor in 2008 when Robin won.
+runway	ambiguity	ambiguous	The runway reopens late in 2029.	The runway reopens in December 2029.
