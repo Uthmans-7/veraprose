@@ -19,7 +19,7 @@ def _tokens(text: str, occurrences: list[tuple[int, FactItem]]):
             continue
         for word in _WORD.findall(text[cursor:start]):
             yield ("word", word), word
-        yield (item.kind, item.normalized), item.value
+        yield item.match_key, item.value
         cursor = start + len(item.value)
     for word in _WORD.findall(text[cursor:]):
         yield ("word", word), word

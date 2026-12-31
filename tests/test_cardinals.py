@@ -45,3 +45,27 @@ def test_mixed_contexts():
     assert [
         item.normalized for item in extract_facts("No one bought one ticket.").items
     ] == ["1"]
+
+
+@pytest.mark.parametrize(
+    "words, digits",
+    [
+        ("two thousand", "2000"),
+        ("We counted two thousand entries.", "We counted 2,000 entries."),
+        ("two thousand and twenty-five", "2025"),
+        ("one thousand two hundred and thirty", "1230"),
+        ("twenty thousand", "20000"),
+    ],
+)
+def test_thousands(words, digits):
+    for original, edited in ((words, digits), (digits, words)):
+        report = verify_facts(original, edited)
+        assert report.decision == "clear"
+        assert report.preserved_count == report.total_facts == 1
+
+
+def test_thousands_keep_date_and_quantity_checks():
+    assert verify_facts("two thousand", "2001").decision == "flag"
+    assert verify_facts("January 3, 2000", "two thousand").decision == "flag"
+    assert extract_facts("In 2000").items[0].kind == "year_date"
+    assert extract_facts("two thousand").items[0].kind == "number"

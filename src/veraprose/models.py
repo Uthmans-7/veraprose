@@ -114,6 +114,13 @@ class FactItem(BaseModel):
     normalized: str
     context: str = ""
 
+    @property
+    def match_key(self) -> tuple[str, str]:
+        """Compare bare years with equivalent counts without changing their reported kind."""
+        if self.kind == "year_date" and self.normalized.isdecimal():
+            return "number", self.normalized
+        return self.kind, self.normalized
+
 
 class FactManifest(BaseModel):
     """All factual anchors extracted prior to rewriting."""

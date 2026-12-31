@@ -78,14 +78,15 @@ _ONES = "(?:" + "|".join(k for k, v in _CARDINALS.items() if 1 <= int(v) < 10) +
 _TENS = "(?:" + "|".join(k for k, v in _CARDINALS.items() if int(v) >= 20) + ")"
 _SMALL = "(?:" + "|".join(k for k, v in _CARDINALS.items() if int(v) < 20) + ")"
 _TWO_DIGITS = rf"(?:{_TENS}(?:[ \t-]+{_ONES})?|{_SMALL})"
+_THREE_DIGITS = rf"(?:{_ONES}[ \t]+hundred(?:[ \t]+(?:and[ \t]+)?{_TWO_DIGITS})?|{_TWO_DIGITS})"
 _CARDINAL_RE = re.compile(
-    rf"\b(?:{_ONES}[ \t]+hundred(?:[ \t]+(?:and[ \t]+)?{_TWO_DIGITS})?|{_TWO_DIGITS})\b",
+    rf"\b{_THREE_DIGITS}(?:[ \t]+thousand(?:[ \t]+(?:and[ \t]+)?{_THREE_DIGITS})?)?\b",
     re.IGNORECASE,
 )
 
 
 def _cardinal_value(match: re.Match[str]) -> str | None:
-    """Parse English integer phrases through 999. Abstain on likely pronoun uses."""
+    """Parse English integer phrases through 999,999. Abstain on likely pronoun uses."""
     words = match.group().lower().replace("-", " ").split()
     if words == ["one"]:
         prefix = match.string[: match.start()]
@@ -102,13 +103,15 @@ def _cardinal_value(match: re.Match[str]) -> str | None:
             re.IGNORECASE,
         ):
             return None
-    value = 0
+    thousands = value = 0
     for word in words:
         if word == "hundred":
             value *= 100
+        elif word == "thousand":
+            thousands, value = value * 1000, 0
         elif word != "and":
             value += int(_CARDINALS[word])
-    return str(value)
+    return str(thousands + value)
 
 
 _YEAR_DATE_RE = re.compile(
@@ -327,12 +330,12 @@ def extract_facts(text: str) -> FactManifest:
 def _unmatched(
     left: list[tuple[int, FactItem]], right: list[tuple[int, FactItem]]
 ) -> list[FactItem]:
-    remaining = Counter((it.kind, it.normalized) for _, it in right)
+    remaining = Counter(it.match_key for _, it in right)
     missing = []
     for _, item in left:
         if item.kind == "qualifier":
             continue
-        key = item.kind, item.normalized
+        key = item.match_key
         if remaining[key]:
             remaining[key] -= 1
         else:
