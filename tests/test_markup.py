@@ -4,7 +4,6 @@ from veraprose.markup import restore_markup, shield_markup
 from veraprose.models import RewriteRequest
 from veraprose.pipeline import run_pipeline
 
-
 MARKDOWN_AND_LATEX = """---
 title: Latency Notes
 date: 2026-12-23
@@ -26,7 +25,9 @@ Read the [benchmark report](https://example.org/report) for details.
 """
 
 
-def test_shield_and_restore_preserves_code_frontmatter_tables_math_and_citations() -> None:
+def test_shield_and_restore_preserves_code_frontmatter_tables_math_and_citations() -> (
+    None
+):
     shielded = shield_markup(MARKDOWN_AND_LATEX)
     assert shielded.locked_count >= 6
     assert "def utilize_cache" not in shielded.masked_text
@@ -58,3 +59,15 @@ def test_pipeline_preserves_markup_while_cleaning_surrounding_prose() -> None:
     # Prose outside locked blocks WAS cleaned
     assert "In today's fast-paced digital world" not in res.rewritten
     assert "uses `redis_pool`" in res.rewritten
+
+
+def test_local_clean_respects_indentation_names_and_script_joiners():
+    text = "  - iOS utilizes tests.\r\n    - Ali et al. found data, e.g. in Lahore.\r\n\t- بے\u200cحد 👩\u200d💻\n"
+    report = run_pipeline(RewriteRequest(text=text, provider="local-clean"))
+    assert report.rewritten == text.replace("utilizes", "uses")
+
+
+def test_shield_precedes_unicode_cleanup():
+    text = "We utilize `utilize\u200b` and clean\u200b prose."
+    report = run_pipeline(RewriteRequest(text=text, provider="local-clean"))
+    assert report.rewritten == "We use `utilize\u200b` and clean prose."

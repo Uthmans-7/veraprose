@@ -1,4 +1,4 @@
-"""VeraProse: local-first AI writing auditor, personal voice matcher, and fact-locked naturalizer."""
+"""VeraProse: local-first AI writing auditor, personal voice matcher, and prose editor with factual review."""
 
 from veraprose.analyzer import audit_text, compare_syntactic_skeleton
 from veraprose.documents import read_document, write_document
@@ -29,10 +29,9 @@ from veraprose.voice import (
     save_voice_profile,
 )
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
-    "__version__",
     "AuditReport",
     "FactAuditReport",
     "FactManifest",
@@ -43,6 +42,7 @@ __all__ = [
     "SkeletonComparison",
     "VoiceProfile",
     "WatermarkReport",
+    "__version__",
     "analyze_watermarks",
     "audit_text",
     "build_voice_profile",

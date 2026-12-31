@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "veraprose"
-version = "0.2.0"
+version = "0.3.0"
 description = "Open-source, local-first AI writing naturalizer, personal voice matcher, atomic fact guard, markup shield, MCP server, and multi-signal auditor."
 readme = "README.md"
 license = "MIT"
@@ -57,9 +57,13 @@ dev = [
 veraprose = "veraprose.cli:app"
 veraprose-mcp = "veraprose.mcp_server:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+packages = ["veraprose", "veraprose.web"]
+package-dir = {veraprose = "src/veraprose", "veraprose.web" = "web"}
+
+[tool.setuptools.package-data]
+"veraprose.web" = ["index.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src"]
+pythonpath = ["src", "."]

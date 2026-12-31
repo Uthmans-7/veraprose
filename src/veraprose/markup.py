@@ -110,7 +110,7 @@ def restore_markup(text: str, shielded: ShieldedDocument) -> tuple[str, list[str
                 r"\[\[\s*" + re.escape(sentinel.strip("[]")) + r"\s*\]\]"
             )
             if loose_pat.search(restored):
-                restored = loose_pat.sub(lambda _: original_block, restored)
+                restored = loose_pat.sub(lambda _, block=original_block: block, restored)
             else:
                 missing.append(sentinel)
 

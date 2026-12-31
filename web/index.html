@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VeraProse Studio — Fact-Locked AI Writing Naturalizer & Auditor</title>
+  <title>VeraProse Studio — Local writing and factual review</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236c8cff'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='800' font-size='15' fill='%230b0d12'%3EVP%3C/text%3E%3C/svg%3E" />
   <style>
     :root {
@@ -286,19 +286,19 @@
         <div class="sub" id="mRiskSub">Paste text &amp; click Audit</div>
       </div>
       <div class="metric-card">
-        <div class="k">Fact Guard Fidelity</div>
+        <div class="k">Fact Guard decision</div>
         <div class="v" id="mFact">—</div>
         <div class="sub" id="mFactSub">Numbers, dates, citations, hedges</div>
       </div>
       <div class="metric-card">
         <div class="k">Burstiness (CV)</div>
         <div class="v" id="mBurst">—</div>
-        <div class="sub">Target natural range: 0.42–0.70</div>
+        <div class="sub" id="mWmSub">Sentence length variation</div>
       </div>
       <div class="metric-card">
         <div class="k">Skeleton Similarity</div>
         <div class="v" id="mSkel">—</div>
-        <div class="sub">Lower = genuine structural rewrite</div>
+        <div class="sub" id="mSkelSub">Structure comparison</div>
       </div>
     </section>
 
@@ -308,7 +308,7 @@
           <span>Source Draft</span>
           <button class="btn-secondary" style="padding:4px 10px;font-size:12px" id="btnSample">Load Sample AI Draft</button>
         </div>
-        <textarea id="inputText" placeholder="Paste your draft here to audit AI tells, lock factual anchors, and rewrite naturally..."></textarea>
+        <textarea id="inputText" placeholder="Paste your draft here to audit AI tells, check factual anchors, and rewrite naturally..."></textarea>
         <div class="heatmap" id="heatmap">Highlighted AI-tell spans will appear here after auditing.</div>
       </div>
 
@@ -333,6 +333,7 @@
 
       <div class="card voice-box">
         <h3>Personal Voice Sample (Optional — Few-Shot Style Match)</h3>
+        <label><input type="checkbox" id="preserveMarkup" checked /> Preserve markup</label>
         <label for="voiceSample">Paste 1–2 paragraphs written in your real voice</label>
         <textarea id="voiceSample" placeholder="Optional: paste something you personally wrote so the LLM matches your sentence length, rhythm, and formality..."></textarea>
       </div>
@@ -376,8 +377,8 @@
     }
 
     async function doAudit() {
-      const text = $("inputText").value.trim();
-      if (!text) return;
+      const text = $("inputText").value;
+      if (!text.trim()) return;
       const [auditRes, factsRes] = await Promise.all([
         fetch("/api/audit", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ text }) }),
         fetch("/api/facts", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ text }) }),
@@ -394,7 +395,7 @@
         const wm = audit.watermark_report;
         $("mWmSub").textContent = wm.has_hidden_artifacts
           ? `Watermarks: ${wm.invisible_char_count} hidden, ${wm.homoglyph_word_count} homoglyphs`
-          : `Watermarks: Clean · Target CV 0.42–0.70`;
+          : `No hidden artifacts detected`;
       }
       renderHeatmap(text, audit.flagged_spans);
 
@@ -409,8 +410,8 @@
     }
 
     async function doRewrite() {
-      const text = $("inputText").value.trim();
-      if (!text) return;
+      const text = $("inputText").value;
+      if (!text.trim()) return;
       $("btnRewrite").disabled = true;
       $("btnRewrite").textContent = "Working...";
       try {
@@ -443,9 +444,9 @@
         $("mRiskSub").textContent = `Band: ${data.audit_after.risk_band.toUpperCase()} (${data.provider})`;
 
         const fa = data.fact_audit;
-        $("mFact").className = `v ${fa.passed ? "good" : "bad"}`;
-        $("mFact").textContent = `${fa.fidelity_score.toFixed(0)}%`;
-        $("mFactSub").textContent = `${fa.preserved_count}/${fa.total_facts} hard anchors intact`;
+        $("mFact").className = `v ${fa.decision === "clear" ? "good" : "bad"}`;
+        $("mFact").textContent = fa.decision.toUpperCase();
+        $("mFactSub").textContent = `${fa.preserved_count}/${fa.total_facts} anchors matched (${fa.anchor_match_score == null ? "N/A" : fa.anchor_match_score + "%"}) · ${fa.decision === "clear" ? "Check meaning manually" : "Review needed"}`;
 
         $("mBurst").textContent = `${data.audit_before.metrics.burstiness_cv.toFixed(2)} → ${data.audit_after.metrics.burstiness_cv.toFixed(2)}`;
         $("mSkel").textContent = data.skeleton_comparison.function_word_skeleton_similarity.toFixed(2);
@@ -461,10 +462,18 @@
             }).join("")
           : `<span class="chip">No numeric/citation anchors detected</span>`;
 
-        $("factIssues").innerHTML = fa.issues.map((i) => `<div class="notice">• [${i.severity.toUpperCase()}] ${escapeHtml(i.message)}</div>`).join("");
+        $("factIssues").innerHTML = fa.issues.filter(i => i.kind !== "content_changed").map((i) => `<div class="notice">• [${i.severity.toUpperCase()}] ${escapeHtml(i.message)}</div>`).join("");
+        for (const sentence of fa.sentence_reviews) {
+          const row = document.createElement("div");
+          row.className = "notice";
+          row.style.whiteSpace = "pre-wrap";
+          row.textContent = ["Original  " + (sentence.original || "∅"),
+            "Edited  " + (sentence.edited || "∅"), sentence.changed_words].join("\n");
+          $("factIssues").appendChild(row);
+        }
         $("warningsBox").textContent = data.warnings.length
           ? data.warnings.join("\n")
-          : `All checks clean. Repair passes: ${data.repair_passes}. Length ratio: ${data.skeleton_comparison.length_ratio}x.`;
+          : `No automated warnings. Repair passes: ${data.repair_passes}. Length ratio: ${data.skeleton_comparison.length_ratio}x.`;
       } catch (err) {
         $("warningsBox").textContent = `Error: ${err.message}`;
       } finally {

@@ -2,7 +2,6 @@
 
 from veraprose.fact_guard import extract_facts, verify_facts
 
-
 SOURCE = (
     'According to (Smith et al., 2024) and [12], the trial enrolled 1,450 patients in 2023 '
     'at a cost of $4.5 million. The findings suggest an estimated 18.5% reduction in readmissions '
@@ -23,8 +22,9 @@ def test_verify_facts_passes_when_anchors_and_hedges_preserved() -> None:
         'documented at https://example.org/study.'
     )
     report = verify_facts(SOURCE, good_rewrite)
-    assert report.passed is True
-    assert report.fidelity_score >= 95.0
+    assert report.passed is False
+    assert report.decision == "review"
+    assert report.anchor_match_score >= 95.0
     assert report.dropped_facts == []
 
 
@@ -37,7 +37,7 @@ def test_verify_facts_flags_dropped_numbers_citations_and_qualifier_strengthenin
     assert report.passed is False
     assert len(report.dropped_facts) >= 4
     assert len(report.qualifier_warnings) >= 1
-    assert report.fidelity_score < 50.0
+    assert report.anchor_match_score < 50.0
 
 
 def test_narrative_citation_extraction_and_verification() -> None:
@@ -45,5 +45,6 @@ def test_narrative_citation_extraction_and_verification() -> None:
     manifest = extract_facts(text)
     citations = [i.value for i in manifest.items if i.kind == "citation"]
     assert citations == ["Smith et al. (2024)"]
-    assert verify_facts(text, "Smith et al. (2024) found a 14.5% drop in latency.").passed is True
+    assert verify_facts(text, "Smith et al. (2024) found a 14.5% drop in latency.").passed is False
+    assert verify_facts(text, "Smith et al. (2024) found a 14.5% drop in latency.").decision == "review"
     assert verify_facts(text, "A recent paper found a 14.5% drop in latency.").passed is False

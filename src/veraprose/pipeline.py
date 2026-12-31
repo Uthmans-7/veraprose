@@ -106,7 +106,7 @@ def _build_repair_prompt(
     candidate: str,
     missing_facts: list[str],
     missing_locks: list[str],
-    qualifier_notes: list[str],
+    review_notes: list[str],
     skeleton_too_close: bool,
 ) -> str:
     issues_lines: list[str] = []
@@ -120,8 +120,8 @@ def _build_repair_prompt(
             "Missing or altered factual anchors that MUST be restored accurately: "
             + ", ".join(missing_facts)
         )
-    if qualifier_notes:
-        issues_lines.extend(qualifier_notes)
+    if review_notes:
+        issues_lines.extend(review_notes)
     if skeleton_too_close:
         issues_lines.append(
             "The sentence architecture is still too close to the original AI draft; restructure sentence openings and clause order more naturally."
@@ -147,16 +147,11 @@ def run_pipeline(
     """Execute the 3-pass VeraProse pipeline (Audit -> Markup Shield & Rewrite -> Fact Guard/Repair)."""
     # Pass 1: Local audit + optional watermark cleaning + optional markup shielding
     audit_before = audit_text(request.text)
-    working_source = (
-        strip_invisible_watermarks(request.text)
-        if request.clean_watermarks
-        else request.text
-    )
-
     shielded: ShieldedDocument | None = (
-        shield_markup(working_source) if request.preserve_markup else None
+        shield_markup(request.text) if request.preserve_markup else None
     )
-    prose_input = shielded.masked_text if shielded else working_source
+    exposed = shielded.masked_text if shielded else request.text
+    prose_input = strip_invisible_watermarks(exposed) if request.clean_watermarks else exposed
     manifest = extract_facts(prose_input)
 
     voice = request.voice_profile
@@ -166,12 +161,8 @@ def run_pipeline(
     warnings: list[str] = []
     repair_passes = 0
 
-    if audit_before.watermark_report and audit_before.watermark_report.has_hidden_artifacts:
-        if request.clean_watermarks:
-            warnings.append(
-                f"Cleaned {audit_before.watermark_report.invisible_char_count} hidden Unicode char(s) "
-                f"and {audit_before.watermark_report.homoglyph_word_count} homoglyph word(s)."
-            )
+    if prose_input != exposed:
+        warnings.append("Normalized Unicode in unprotected prose. Review the edited text.")
 
     # Pass 2: Rewriting
     if request.provider == "local-clean":
@@ -216,7 +207,7 @@ def run_pipeline(
                     or skel_check.function_word_skeleton_similarity > 0.65
                 )
             )
-            needs_repair = (not fact_check.passed) or bool(missing_locks) or skeleton_too_close
+            needs_repair = (fact_check.decision == "flag") or bool(missing_locks) or skeleton_too_close
             if not needs_repair:
                 break
 
@@ -225,7 +216,7 @@ def run_pipeline(
                 candidate=rewritten_masked,
                 missing_facts=[f.value for f in fact_check.dropped_facts],
                 missing_locks=missing_locks,
-                qualifier_notes=[w.message for w in fact_check.qualifier_warnings],
+                review_notes=[w.message for w in fact_check.issues if w.severity == "warning"],
                 skeleton_too_close=skeleton_too_close,
             )
             rewritten_masked, resolved_model = invoke(
@@ -255,9 +246,9 @@ def run_pipeline(
     fact_audit = verify_facts(prose_input, rewritten_masked)
     skeleton_comparison = compare_syntactic_skeleton(prose_input, rewritten_masked)
 
-    if not fact_audit.passed:
+    if fact_audit.decision != "clear":
         warnings.append(
-            f"Fact Guard flagged {len(fact_audit.dropped_facts)} missing factual anchor(s); review before publishing."
+            "Fact Guard found possible factual changes. Review the issue details before publishing."
         )
     if fact_audit.qualifier_warnings:
         warnings.append(

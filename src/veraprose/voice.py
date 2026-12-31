@@ -7,7 +7,12 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from veraprose.analyzer import compute_stylometry, find_flagged_spans, split_sentences, tokenize_words
+from veraprose.analyzer import (
+    compute_stylometry,
+    find_flagged_spans,
+    split_sentences,
+    tokenize_words,
+)
 from veraprose.models import VoiceProfile
 
 DEFAULT_VOICE_DIR = Path.home() / ".veraprose" / "voices"

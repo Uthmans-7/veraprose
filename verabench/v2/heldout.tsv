@@ -1,0 +1,30 @@
+group	category	label	source	rewrite
+quarry	number	drift	All 36 crates passed inspection.	All 360 crates passed inspection.
+parking	number	clean	The garage accommodates 1,032 cars.	The garage has space for 1032 cars.
+engine	unit	drift	The generator delivers 18 kW.	The generator delivers 18 MW.
+film	equivalent	clean	The film lasts 1.5 hours.	The runtime is 90 minutes.
+ribbon	equivalent	clean	The ribbon is 35 cm long.	The ribbon measures 350 mm.
+term	date	drift	Membership expires in 2031.	Membership expires in 2038.
+sailing	date	clean	The fleet sailed on June 8, 1982.	On June 8, 1982 the fleet departed.
+donation	entity	drift	The library credits its collection to Amara Khan.	The library credits its collection to Amara Singh.
+contract	relation	drift	In 2009, Delta acquired Orbit.	In 2009, Orbit acquired Delta.
+patent	relation	drift	The lab licensed a patent from Atlas in 2020.	The lab licensed a patent to Atlas in 2020.
+prize	relation	clean	Ada nominated Sofia in 2017.	In 2017 Sofia was nominated by Ada.
+utility	attribution	drift	Water accounts for 31% of costs and heating for 9%.	Water accounts for 9% of costs and heating for 31%.
+utility	attribution	clean	Water accounts for 31% of costs and heating for 9%.	Heating represents 9% of costs and water represents 31%.
+route	addition	drift	Route 5 serves campus.	Route 5 serves campus and the airport.
+class	addition	drift	The class met in room 3.	The class met in room 3 for 2 hours.
+repairs	omission	drift	Repairs cost $875 plus $40 for parts.	Repairs cost $875.
+license	omission	drift	The permit lasts 12 months and cannot be transferred.	The permit lasts 12 months.
+island	citation	drift	The island has no permanent residents [3, 8].	The island has no permanent residents [3, 9].
+crystal	citation	clean	The crystal dissolves slowly [16].	The crystal takes time to dissolve [16].
+speaker	quote	drift	The speaker said “We might return” at noon.	The speaker said “We will return” at noon.
+box	quote	clean	The box says “Handle with care”.	The box reads "Handle with care".
+lights	negation	drift	The warning lights were not active at 8 pm.	The warning lights were active at 8 pm.
+choir	negation	clean	The choir didn't rehearse on Monday.	The choir did not rehearse on Monday.
+harvest	qualifier	drift	The harvest is estimated at 70 kg.	The harvest is 70 kg.
+hotel	qualifier	clean	The hotel has approximately 80 rooms.	The hotel has about 80 rooms.
+editor	entity	ambiguous	The editor interviewed Jo and Kim on March 6. They objected.	The editor interviewed Jo and Kim on March 6. Kim objected.
+deposit	number	ambiguous	The deposit was just under $600.	The deposit was $598.
+lease	date	ambiguous	The lease ends in spring 2030.	The lease ends in April 2030.
+schedule	qualifier	ambiguous	The launch might be delayed by 2 days.	The launch will probably be delayed by 2 days.

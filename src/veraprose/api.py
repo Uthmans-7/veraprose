@@ -34,12 +34,14 @@ from veraprose.voice import (
     save_voice_profile,
 )
 
-WEB_INDEX_PATH = Path(__file__).resolve().parents[2] / "web" / "index.html"
+WEB_INDEX_PATH = Path(__file__).resolve().parent / "web" / "index.html"
+if not WEB_INDEX_PATH.is_file():  # Source checkout and editable installs
+    WEB_INDEX_PATH = Path(__file__).resolve().parents[2] / "web" / "index.html"
 
 app = FastAPI(
     title="VeraProse API",
     version=__version__,
-    description="Local-first AI writing auditor, personal voice matcher, and fact-locked naturalizer.",
+    description="Local-first AI writing auditor, personal voice matcher, and prose editor with factual review.",
 )
 
 app.add_middleware(
@@ -160,7 +162,8 @@ def api_list_voices() -> dict[str, Any]:
     for n in names:
         try:
             profiles.append(load_voice_profile(n).model_dump())
-        except (ValueError, OSError):
+        except (OSError, ValueError):
+            # A corrupt profile should not hide the rest of the list.
             pass
     return {"voices": profiles}
 

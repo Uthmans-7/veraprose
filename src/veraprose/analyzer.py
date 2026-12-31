@@ -20,7 +20,7 @@ from veraprose.models import (
 # Common English abbreviations that should not split sentences
 _ABBREVIATION_SET: frozenset[str] = frozenset(
     {
-        "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs",
+        "mr", "mrs", "dr", "prof", "sr", "jr", "st", "vs",
         "etc", "fig", "eq", "no", "vol", "pp", "al", "e.g", "i.e",
         "u.s", "u.k",
     }
@@ -206,7 +206,11 @@ def split_sentences(text: str) -> list[str]:
             prefix = cleaned[last_idx:start]
             tok_m = re.search(r"([A-Za-z0-9.]+)$", prefix)
             prev_tok = tok_m.group(1).lower() if tok_m else ""
-            if prev_tok in _ABBREVIATION_SET or (len(prev_tok) == 1 and prev_tok.isalpha()):
+            if (
+                prev_tok in _ABBREVIATION_SET
+                or (tok_m and tok_m.group(1) == "Ms")
+                or (len(prev_tok) == 1 and prev_tok.isalpha())
+            ):
                 continue
             # Avoid splitting inside decimals or URLs (when next char is non-space)
             if end < len(cleaned) and not cleaned[end].isspace():
@@ -246,7 +250,6 @@ def compute_stylometry(text: str, flagged_spans: list[FlaggedSpan]) -> Stylometr
     words = tokenize_words(text)
     sentences = split_sentences(text)
     word_count = len(words)
-    sentence_count = max(1, len(sentences)) if word_count > 0 else 0
 
     if word_count == 0:
         return StylometryMetrics(
@@ -489,7 +492,7 @@ def audit_text(
                 )
             )
         else:
-            for idx in range(0, len(sentences) - window_size + 1):
+            for idx in range(len(sentences) - window_size + 1):
                 chunk = " ".join(sentences[idx : idx + window_size])
                 windows.append(
                     WindowScore(

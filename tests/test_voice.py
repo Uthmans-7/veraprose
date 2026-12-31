@@ -14,16 +14,16 @@ def test_voice_profile_distinguishes_casual_vs_formal() -> None:
     casual = build_voice_profile(
         "casual-dev",
         [
-            "We shipped the patch! Honestly, it wasn't even that hard once we found the leak. "
-            "Can't believe it took us three hours to check the pool size. Live and learn."
+            ("We shipped the patch! Honestly, it wasn't even that hard once we found the leak. "
+            "Can't believe it took us three hours to check the pool size. Live and learn.")
         ],
     )
     formal = build_voice_profile(
         "academic-paper",
         [
-            "The experimental methodology establishes reproducible benchmarks across heterogeneous "
+            ("The experimental methodology establishes reproducible benchmarks across heterogeneous "
             "computational environments. Quantitative measurements demonstrate statistically "
-            "significant reductions in memory fragmentation across longitudinal workloads."
+            "significant reductions in memory fragmentation across longitudinal workloads.")
         ],
     )
 

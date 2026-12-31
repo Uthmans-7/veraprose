@@ -40,7 +40,10 @@ def test_audit_facts_voice_and_rewrite_endpoints() -> None:
 
     voice_res = client.post(
         "/api/voice",
-        json={"name": "test-voice", "samples": ["Short sentences work well. Keep facts intact."]},
+        json={
+            "name": "test-voice",
+            "samples": ["Short sentences work well. Keep facts intact."],
+        },
     )
     assert voice_res.status_code == 200
     assert voice_res.json()["name"] == "test-voice"
@@ -51,5 +54,38 @@ def test_audit_facts_voice_and_rewrite_endpoints() -> None:
     )
     assert rewrite_res.status_code == 200
     body = rewrite_res.json()
-    assert body["fact_audit"]["passed"] is True
-    assert body["audit_after"]["overall_risk_score"] < body["audit_before"]["overall_risk_score"]
+    assert body["fact_audit"]["passed"] is False
+    assert body["fact_audit"]["decision"] == "review"
+    assert (
+        body["audit_after"]["overall_risk_score"]
+        < body["audit_before"]["overall_risk_score"]
+    )
+
+
+def test_studio_script_controls_are_present():
+    import re
+
+    html = client.get("/").text
+    controls = set(re.findall(r'\$\("([^"]+)"\)', html))
+    assert "preserveMarkup" in controls
+    assert controls <= set(re.findall(r'id="([^"]+)"', html))
+
+
+def test_ollama_host_and_explicit_override(monkeypatch):
+    import httpx
+
+    from veraprose.providers import call_llm
+
+    urls = []
+
+    def respond(self, request):
+        urls.append(str(request.url))
+        return httpx.Response(200, json={"message": {"content": "Done"}})
+
+    monkeypatch.setenv("NO_PROXY", "*")
+    monkeypatch.setenv("no_proxy", "*")
+    monkeypatch.setenv("OLLAMA_HOST", "http://ollama:11434/")
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", respond)
+    for override in (None, "http://localhost:9999"):
+        call_llm(provider="ollama", system_prompt="", user_prompt="", base_url=override)
+    assert urls == ["http://ollama:11434/api/chat", "http://localhost:9999/api/chat"]

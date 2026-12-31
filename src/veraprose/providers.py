@@ -157,9 +157,24 @@ _OFFLINE_SAFE_SUBS: list[tuple[re.Pattern[str], str]] = [
 
 
 def _preserve_case_sub(pattern: re.Pattern[str], replacement: str, text: str) -> str:
+    if not replacement:
+        pieces = []
+        end = 0
+        for match in pattern.finditer(text):
+            pieces.append(text[end:match.start()])
+            end = match.end()
+            prefix = text[:match.start()].rstrip()
+            # Only a deletion may expose a sentence start. Preserve mixed-case words.
+            if (
+                (not prefix or prefix.endswith((".", "!", "?")))
+                and not prefix.lower().endswith(("et al.", "e.g.", "i.e."))
+                and re.match(r"[a-z]+\b", text[end:])
+            ):
+                pieces.append(text[end].upper())
+                end += 1
+        return "".join([*pieces, text[end:]])
+
     def _repl(match: re.Match[str]) -> str:
-        if not replacement:
-            return ""
         src = match.group(0)
         if src and src[0].isupper() and replacement[0].islower():
             return replacement[0].upper() + replacement[1:]
@@ -168,28 +183,20 @@ def _preserve_case_sub(pattern: re.Pattern[str], replacement: str, text: str) ->
     return pattern.sub(_repl, text)
 
 
-def _fix_sentence_starts(text: str) -> str:
-    """Ensure every paragraph and sentence starts with a capital letter after removals."""
-    text = re.sub(r"[ \t]{2,}", " ", text)
-    text = re.sub(r"([.!?]\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), text)
-    lines = []
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped and stripped[0].islower():
-            stripped = stripped[0].upper() + stripped[1:]
-        lines.append(stripped)
-    return "\n".join(lines).strip()
-
-
 def run_local_clean(text: str) -> str:
-    """Run safe, deterministic, zero-dependency cleanup of obvious AI tells."""
-    out = text
-    for pat, repl in _OFFLINE_SAFE_SUBS:
-        out = _preserve_case_sub(pat, repl, out)
-    # Replace excessive em-dashes (>1 in text) with clean commas/parentheses where safe
-    if out.count("—") >= 2:
-        out = re.sub(r"\s*—\s*([^—.!?\n]{3,60})\s*—\s*", r" (\1) ", out, count=2)
-    return _fix_sentence_starts(out)
+    """Apply edits inside lines without guessing capitalization or reflowing lists."""
+    lines = []
+    for line in text.splitlines(keepends=True):
+        content = line.strip(" \t\r\n")
+        if not content:
+            lines.append(line)
+            continue
+        start = line.index(content)
+        out = content
+        for pat, repl in _OFFLINE_SAFE_SUBS:
+            out = _preserve_case_sub(pat, repl, out)
+        lines.append(line[:start] + out + line[start + len(content):])
+    return "".join(lines)
 
 
 def list_providers() -> list[dict[str, Any]]:
@@ -254,6 +261,10 @@ def call_llm(
     if provider == "local-clean":
         raise RuntimeError("local-clean does not invoke call_llm directly.")
 
+    if provider == "ollama" and not base_url:
+        base_url = os.environ.get("OLLAMA_HOST", "").strip()
+        if base_url and "://" not in base_url:
+            base_url = "http://" + base_url
     resolved_url = (base_url or spec.default_base_url or "").rstrip("/")
 
     resolved_key = api_key

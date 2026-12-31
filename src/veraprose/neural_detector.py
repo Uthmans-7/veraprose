@@ -2,15 +2,12 @@
 
 Includes:
 - Invisible Unicode watermark & homoglyph detector + cleaner (100% stdlib, zero ML deps)
-- Statistical KGW-style bigram green-list z-score baseline
 - Optional zero-shot Binoculars & Fast-DetectGPT scorers when `veraprose[ml]`
   (`torch` + `transformers`) is installed.
 """
 
 from __future__ import annotations
 
-import hashlib
-import math
 import re
 from collections import Counter
 
@@ -19,8 +16,6 @@ from veraprose.models import NeuralDetectorReport, WatermarkFinding, WatermarkRe
 # Invisible / hidden Unicode characters frequently found in copy-pasted AI watermarks or bypassers
 _INVISIBLE_CHARS: dict[str, str] = {
     "\u200b": "ZERO WIDTH SPACE (U+200B)",
-    "\u200c": "ZERO WIDTH NON-JOINER (U+200C)",
-    "\u200d": "ZERO WIDTH JOINER (U+200D)",
     "\u2060": "WORD JOINER (U+2060)",
     "\ufeff": "BYTE ORDER MARK / ZWNBSP (U+FEFF)",
     "\u00ad": "SOFT HYPHEN (U+00AD)",
@@ -67,25 +62,8 @@ def _find_homoglyph_words(text: str) -> list[str]:
     return suspicious
 
 
-def _kgw_bigram_z_score(text: str, gamma: float = 0.5) -> float:
-    """Compute a lightweight deterministic bigram green-list z-score (KGW-style baseline)."""
-    tokens = re.findall(r"[a-zA-Z0-9]+", text.lower())
-    if len(tokens) < 20:
-        return 0.0
-    green = 0
-    total = len(tokens) - 1
-    for prev_tok, cur_tok in zip(tokens, tokens[1:]):
-        digest = hashlib.sha256(f"{prev_tok}:{cur_tok}".encode("utf-8")).digest()
-        val = int.from_bytes(digest[:4], "big") / float(2**32)
-        if val < gamma:
-            green += 1
-    expected = gamma * total
-    denom = math.sqrt(total * gamma * (1.0 - gamma))
-    return round((green - expected) / denom, 3) if denom > 0 else 0.0
-
-
 def analyze_watermarks(text: str) -> WatermarkReport:
-    """Inspect text for invisible Unicode watermarks, homoglyph spoofing, and statistical bias."""
+    """Inspect text for invisible Unicode watermarks, mixed-script lookalikes."""
     findings: list[WatermarkFinding] = []
     char_counts = Counter(text)
     invisible_total = 0
@@ -125,14 +103,12 @@ def analyze_watermarks(text: str) -> WatermarkReport:
             )
         )
 
-    z_score = _kgw_bigram_z_score(text)
     has_artifacts = invisible_total > 0 or bool(homoglyph_words) or nbsp_count >= 3
 
     return WatermarkReport(
         has_hidden_artifacts=has_artifacts,
         invisible_char_count=invisible_total,
         homoglyph_word_count=len(homoglyph_words),
-        kgw_baseline_z_score=z_score,
         findings=findings,
     )
 
@@ -140,7 +116,7 @@ def analyze_watermarks(text: str) -> WatermarkReport:
 def strip_invisible_watermarks(text: str) -> str:
     """Clean invisible Unicode watermark characters and normalize Latin-embedded homoglyphs."""
     cleaned = text
-    for ch in ("\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u00ad"):
+    for ch in ("\u200b", "\u2060", "\ufeff", "\u00ad"):
         cleaned = cleaned.replace(ch, "")
     for sp in ("\u202f", "\u2009", "\u200a", "\u00a0"):
         cleaned = cleaned.replace(sp, " ")
@@ -153,6 +129,16 @@ def strip_invisible_watermarks(text: str) -> str:
         return word
 
     return _WORD_TOKEN_RE.sub(_fix_word, cleaned)
+
+
+def _observer_cross_entropy(observer_logits, performer_logits, cross_entropy):
+    """Use observer probabilities as soft targets over all unpadded positions.
+
+    See ahans30/Binoculars, binoculars/detector.py and metrics.py (entropy).
+    The caller supplies torch.nn.functional.cross_entropy for optional ML installs.
+    """
+    targets = observer_logits.flatten(0, 1).softmax(dim=-1)
+    return cross_entropy(performer_logits.flatten(0, 1), targets)
 
 
 def run_neural_detectors(
@@ -200,18 +186,19 @@ def run_neural_detectors(
     perf = AutoModelForCausalLM.from_pretrained(performer_model).to(device).eval()
 
     with torch.no_grad():
-        obs_logits = obs(**inputs).logits[:, :-1, :].float()
-        perf_logits = perf(**inputs).logits[:, :-1, :].float()
+        obs_logits = obs(**inputs).logits.float()
+        perf_logits = perf(**inputs).logits.float()
         labels = inputs["input_ids"][:, 1:]
 
         # Binoculars: perplexity(performer) / cross-perplexity(observer, performer)
-        perf_log_probs = torch.log_softmax(perf_logits, dim=-1)
-        obs_log_probs = torch.log_softmax(obs_logits, dim=-1)
+        cross_ent = _observer_cross_entropy(
+            obs_logits, perf_logits, torch.nn.functional.cross_entropy
+        ).item()
+        perf_log_probs = torch.log_softmax(perf_logits[:, :-1, :], dim=-1)
         perf_probs = torch.exp(perf_log_probs)
 
         token_nll = -perf_log_probs.gather(-1, labels.unsqueeze(-1)).squeeze(-1)
         ppl_perf = token_nll.mean().item()
-        cross_ent = -(perf_probs * obs_log_probs).sum(dim=-1).mean().item()
         binoculars_score = round(ppl_perf / max(cross_ent, 1e-6), 4)
 
         # Fast-DetectGPT conditional probability curvature

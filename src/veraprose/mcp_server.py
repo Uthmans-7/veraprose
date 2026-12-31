@@ -57,8 +57,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "verify_facts",
         "description": (
-            "Verify that a rewritten draft preserved every atomic fact, citation, quote, "
-            "and epistemic qualifier from the original source."
+            "Compare drafts. Only clear sets passed=true. The anchor_match_score "
+            "measures source anchor retention only."
         ),
         "inputSchema": {
             "type": "object",
@@ -207,7 +207,7 @@ def handle_rpc_message(msg: dict[str, Any]) -> dict[str, Any] | None:
                     "isError": False,
                 },
             }
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - isolate failures at the RPC boundary
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,

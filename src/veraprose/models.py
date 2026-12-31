@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from typing import Literal
-from pydantic import BaseModel, Field
 
+from pydantic import BaseModel, Field, computed_field
 
 Severity = Literal["high", "medium", "low"]
 RiskBand = Literal["low", "moderate", "elevated", "high"]
@@ -78,7 +78,6 @@ class WatermarkReport(BaseModel):
     has_hidden_artifacts: bool = False
     invisible_char_count: int = 0
     homoglyph_word_count: int = 0
-    kgw_baseline_z_score: float = 0.0
     findings: list[WatermarkFinding] = Field(default_factory=list)
 
 
@@ -115,6 +114,13 @@ class FactItem(BaseModel):
     normalized: str
     context: str = ""
 
+    @property
+    def match_key(self) -> tuple[str, str]:
+        """Compare bare years with equivalent counts without changing their reported kind."""
+        if self.kind == "year_date" and self.normalized.isdecimal():
+            return "number", self.normalized
+        return self.kind, self.normalized
+
 
 class FactManifest(BaseModel):
     """All factual anchors extracted prior to rewriting."""
@@ -132,16 +138,36 @@ class FactIssue(BaseModel):
     message: str
 
 
+class SentenceReview(BaseModel):
+    original: str
+    edited: str
+    changed_words: str
+
+
 class FactAuditReport(BaseModel):
     """Verification report comparing source facts against rewritten text."""
 
-    fidelity_score: float = Field(ge=0.0, le=100.0)
-    passed: bool
+    decision: Literal["clear", "flag", "review"] = "review"
     total_facts: int
     preserved_count: int
+    sentence_reviews: list[SentenceReview] = Field(default_factory=list)
     dropped_facts: list[FactItem] = Field(default_factory=list)
     qualifier_warnings: list[FactIssue] = Field(default_factory=list)
     issues: list[FactIssue] = Field(default_factory=list)
+
+
+    @computed_field
+    @property
+    def passed(self) -> bool:
+        return self.decision == "clear"
+
+    @computed_field
+    @property
+    def anchor_match_score(self) -> float | None:
+        """Percent of source hard anchors matched. Undefined for an empty source set."""
+        if not self.total_facts:
+            return None
+        return round(100 * self.preserved_count / self.total_facts, 1)
 
 
 class VoiceProfile(BaseModel):
