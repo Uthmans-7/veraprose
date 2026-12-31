@@ -136,3 +136,42 @@ def test_merge_does_not_swallow_unrelated_sentence() -> None:
         (["Sales rose 4% in May."], ["Sales rose 4% in May and June."]),
         (["Rain fell all day."], []),
     ]
+
+
+@pytest.mark.parametrize("pair_id", [1, 8])
+def test_reworded_percentages_in_place_are_not_flagged(pair_id: int) -> None:
+    """Percentages kept with their own subjects do not trigger the warning."""
+    pair = _fixture(pair_id)
+    assert "percentage_alignment" not in _kinds(pair["original"], pair["rewritten"])
+
+
+@pytest.mark.parametrize(
+    "source,candidate",
+    [
+        (
+            "Growth was 4% and inflation was 7%.",
+            "Inflation was 7%, while growth was 4%.",
+        ),
+        ("Tea rose 2% and coffee rose 6%.", "Coffee climbed 6%; tea climbed 2%."),
+    ],
+)
+def test_percentages_that_keep_subjects_are_not_flagged(
+    source: str, candidate: str
+) -> None:
+    """Reordering clauses that keep their percentages is fine."""
+    assert "percentage_alignment" not in _kinds(source, candidate)
+
+
+@pytest.mark.parametrize(
+    "source,candidate",
+    [
+        ("Growth was 4% and inflation was 7%.", "Growth was 7% and inflation was 4%."),
+        ("4% versus 7%", "7% versus 4%"),
+        ("Tea rose 2% and coffee rose 6%.", "Tea rose 2% and coffee rose 9%."),
+    ],
+)
+def test_moved_or_unmatched_percentages_are_flagged(
+    source: str, candidate: str
+) -> None:
+    """A swapped or unmatched percentage still raises the warning."""
+    assert "percentage_alignment" in _kinds(source, candidate)

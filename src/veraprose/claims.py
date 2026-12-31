@@ -148,6 +148,68 @@ def _negated_names(text: str, names: set[str]) -> Counter:
     return counts
 
 
+_CLAUSE_BREAK = re.compile(
+    r"[,;:()\[\].!?\n—–]|\b(?:and|but|while|whereas|or|although)\b", re.IGNORECASE
+)
+_CONTEXT_WORD = re.compile(r"[A-Za-z][A-Za-z'’-]*")
+_CONTEXT_STOPWORDS = frozenset(
+    _FUNCTION_WORDS | {"was", "is", "were", "are", "be", "been", "has", "have", "had"}
+)
+_CONTEXT_WINDOW = 3
+
+
+def _context(text: str, start: int, end: int) -> set[str]:
+    """Side-tagged content stems next to a value, stopping at clause breaks."""
+    left = _CLAUSE_BREAK.split(text[max(0, start - 80) : start])[-1]
+    right = _CLAUSE_BREAK.split(text[end : end + 80])[0]
+
+    def stems(chunk: str) -> list[str]:
+        words = [w.lower() for w in _CONTEXT_WORD.findall(chunk)]
+        return [w[:5] for w in words if w not in _CONTEXT_STOPWORDS]
+
+    return {f"L:{w}" for w in stems(left)[-_CONTEXT_WINDOW:]} | {
+        f"R:{w}" for w in stems(right)[:_CONTEXT_WINDOW]
+    }
+
+
+def _jaccard(left: set[str], right: set[str]) -> float:
+    """Jaccard overlap, 0 for two empty sets."""
+    union = left | right
+    return len(left & right) / len(union) if union else 0.0
+
+
+def _percentages_misaligned(
+    original: str,
+    rewritten: str,
+    source: list[tuple[int, FactItem]],
+    candidate: list[tuple[int, FactItem]],
+) -> bool:
+    """Return True if a percentage is unmatched or moved to another's context.
+
+    A rewritten percentage has moved when its surrounding words match the
+    source context of a different percentage better than its own.
+    """
+
+    def contexts(
+        text: str, items: list[tuple[int, FactItem]]
+    ) -> list[tuple[str, set[str]]]:
+        return [
+            (it.normalized, _context(text, pos, pos + len(it.value)))
+            for pos, it in items
+            if it.kind == "percentage"
+        ]
+
+    old, new = contexts(original, source), contexts(rewritten, candidate)
+    if Counter(v for v, _ in old) != Counter(v for v, _ in new):
+        return True
+    for value, ctx in new:
+        own = max(_jaccard(ctx, c) for v, c in old if v == value)
+        other = max((_jaccard(ctx, c) for v, c in old if v != value), default=0.0)
+        if other > own:
+            return True
+    return False
+
+
 def claim_issues(
     original: str,
     rewritten: str,
@@ -187,24 +249,19 @@ def claim_issues(
                 )
 
     # With multiple percentages, equal value counts cannot establish alignment.
-    # Allow whole independent sentences to move, but abstain on changed wording.
+    # Warn only when a percentage is unmatched or sits beside another's words.
     percentages = [it for _, it in source if it.kind == "percentage"]
-    if len(percentages) > 1 and not any(
-        i.kind == "attribution_changed" for i in issues
+    if (
+        len(percentages) > 1
+        and not any(i.kind == "attribution_changed" for i in issues)
+        and _percentages_misaligned(original, rewritten, source, candidate)
     ):
-
-        def statements(text: str) -> Counter:
-            return Counter(
-                " ".join(part.split())
-                for part in re.split(r"(?<=[.!?])\s+", text.strip())
-            )
-
-        if statements(original) != statements(rewritten):
-            review(
-                "percentage_alignment",
-                ", ".join(it.value for it in percentages[:6]),
-                "Multiple percentages in edited text. Check each value against its original subject.",
-            )
+        review(
+            "percentage_alignment",
+            ", ".join(it.value for it in percentages[:6]),
+            "Multiple percentages in edited text. "
+            "Check each value against its original subject.",
+        )
 
     if negation_count(original) != negation_count(rewritten):
         review(
