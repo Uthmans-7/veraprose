@@ -237,6 +237,10 @@ def call_llm(
         raise RuntimeError("local-clean does not invoke call_llm directly.")
 
     resolved_key = api_key or (os.environ.get(spec.env_var) if spec.env_var else None)
+    if provider == "ollama" and not base_url:
+        base_url = os.environ.get("OLLAMA_HOST", "").strip()
+        if base_url and "://" not in base_url:
+            base_url = "http://" + base_url
     resolved_url = (base_url or spec.default_base_url or "").rstrip("/")
 
     if not spec.local and not resolved_key:

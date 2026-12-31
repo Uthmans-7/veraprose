@@ -57,8 +57,12 @@ dev = [
 veraprose = "veraprose.cli:app"
 veraprose-mcp = "veraprose.mcp_server:main"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+packages = ["veraprose", "veraprose.web"]
+package-dir = {veraprose = "src/veraprose", "veraprose.web" = "web"}
+
+[tool.setuptools.package-data]
+"veraprose.web" = ["index.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

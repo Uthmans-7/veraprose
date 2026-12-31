@@ -30,7 +30,9 @@ from veraprose.voice import (
     save_voice_profile,
 )
 
-WEB_INDEX_PATH = Path(__file__).resolve().parents[2] / "web" / "index.html"
+WEB_INDEX_PATH = Path(__file__).resolve().parent / "web" / "index.html"
+if not WEB_INDEX_PATH.is_file():  # Source checkout and editable installs
+    WEB_INDEX_PATH = Path(__file__).resolve().parents[2] / "web" / "index.html"
 
 app = FastAPI(
     title="VeraProse API",
