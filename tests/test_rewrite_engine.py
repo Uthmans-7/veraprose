@@ -71,3 +71,10 @@ def test_pipeline_repair_removes_stock_transitions() -> None:
     )
     assert not result.rewritten.startswith("Consequently")
     assert result.rewritten.startswith("After we removed 30 records")
+
+
+def test_groq_default_model() -> None:
+    """Groq defaults to openai/gpt-oss-120b."""
+    from veraprose.providers import PROVIDERS
+
+    assert PROVIDERS["groq"].default_model == "openai/gpt-oss-120b"

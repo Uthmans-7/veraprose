@@ -65,7 +65,7 @@ PROVIDERS: dict[str, ProviderSpec] = {
     "groq": ProviderSpec(
         id="groq",
         label="Groq (BYOK)",
-        default_model="llama-3.3-70b-versatile",
+        default_model="openai/gpt-oss-120b",
         env_var="GROQ_API_KEY",
         default_base_url="https://api.groq.com/openai/v1",
         local=False,
