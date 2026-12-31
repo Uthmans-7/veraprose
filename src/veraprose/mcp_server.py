@@ -93,7 +93,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "naturalize_prose",
         "description": (
-            "Run the VeraProse 3-pass structure-first, markup-safe, fact-locked pipeline "
+            "Rewrite prose in three passes and highlight factual changes for review "
             "using offline local-clean, local Ollama, or a BYOK provider."
         ),
         "inputSchema": {

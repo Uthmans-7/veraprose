@@ -1,4 +1,4 @@
-"""Multi-pass Structure-First, Markup-Safe, Voice-Matched, Fact-Locked Rewriting Pipeline."""
+"""Rewrite prose in multiple passes and report potential factual changes for review."""
 
 from __future__ import annotations
 
