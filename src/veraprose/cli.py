@@ -157,11 +157,12 @@ def facts(
         if as_json:
             typer.echo(report.model_dump_json(indent=2))
             return
+        match_score = "N/A" if report.anchor_match_score is None else f"{report.anchor_match_score}%"
         status = "[green]No blocking changes detected[/green]" if report.decision == "clear" else "[yellow]Review needed[/yellow]"
         console.print(
             Panel(
                 f"Fact Guard: {status}\n"
-                f"Matched: {report.preserved_count}/{report.total_facts} hard anchors",
+                f"Matched: {report.preserved_count}/{report.total_facts} hard anchors ({match_score})",
                 title="VeraProse Fact Verification",
             )
         )

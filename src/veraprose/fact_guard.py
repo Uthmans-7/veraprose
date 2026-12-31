@@ -346,7 +346,6 @@ def verify_facts(original: str, rewritten: str) -> FactAuditReport:
     issues.extend(claim_issues(original, rewritten, source, candidate))
     anchor_change = bool(dropped) or any(i.kind.startswith("added_") for i in issues)
 
-    review_count = len(issues) - len(dropped)
 
     # Epistemic qualifier / hedge preservation check
     qualifier_warnings: list[FactIssue] = []
@@ -378,17 +377,6 @@ def verify_facts(original: str, rewritten: str) -> FactAuditReport:
     total_hard = len(hard_facts)
     preserved = total_hard - len(dropped)
 
-    if total_hard == 0:
-        fidelity = 100.0 - (len(qualifier_warnings) * 8.0)
-    else:
-        base_ratio = (preserved / total_hard) * 100.0
-        fidelity = base_ratio - (len(qualifier_warnings) * 5.0)
-
-    fidelity -= 8.0 * review_count
-    fidelity = round(max(0.0, min(100.0, fidelity)), 1)
-    # Preserve existing check results for SDK clients. The decision also
-    # accounts for wording that cannot be verified by the original checks.
-    legacy_passed = not issues
     if not anchor_change:
         delta = content_delta(original, rewritten, source, candidate)
         if delta:
@@ -400,8 +388,6 @@ def verify_facts(original: str, rewritten: str) -> FactAuditReport:
     decision = "flag" if anchor_change else "review" if issues else "clear"
 
     return FactAuditReport(
-        fidelity_score=fidelity,
-        passed=legacy_passed,
         decision=decision,
         total_facts=total_hard,
         preserved_count=preserved,

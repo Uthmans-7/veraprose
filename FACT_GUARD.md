@@ -19,7 +19,7 @@ The date matches even though the roles appear reversed. The JSON API accepts the
 | flag | A hard anchor occurrence was added, lost or changed. Compare the contexts. |
 | review | Uncertain claim alignment or insufficient evidence. Compare manually. |
 
-Use **decision** as the final verdict. The legacy passed boolean and score retain the earlier checks for compatibility. They exclude the new content comparison. A review can therefore have passed=true and 100/100. Never approve an edit from those fields. The new rule shows old and new words for unexplained changes including order and missing clauses. It can interrupt safe paraphrases. It accepts intact statement moves and a limited simple passive form, ignores most punctuation and does not infer truth. Scripts should inspect JSON, since CLI exit status indicates command success. When signals overlap, flag takes precedence. The legacy 0–100 score starts with the percentage of hard source occurrences matched (100 for none), subtracts 8 points per addition or claim warning and 5 per hedge warning (8 without hard anchors), and floors at zero. It is uncalibrated. Anchor retention is undefined with zero anchors. No claim accuracy or probability follows from this score.
+Use **decision** as the verdict. Only clear returns passed=true. SDK, API, MCP and CLI JSON expose anchor_match_score as the percentage of hard source occurrences matched, rounded to one decimal or null without source anchors. This replaces the old score and removes warning penalties. Even 100% retention can accompany a flag for additions or review for wording. Update clients to use decision or passed. The CLI exit code indicates command execution only.
 
 ## Mechanics and boundaries
 

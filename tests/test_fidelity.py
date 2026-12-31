@@ -22,7 +22,14 @@ CASES = [
 @pytest.mark.parametrize("source,candidate,kind", CASES)
 def test_review(source, candidate, kind):
     report = verify_facts(source, candidate)
-    assert not report.passed and report.fidelity_score < 100, report
+    assert not report.passed and report.decision != "clear", report
+    assert report.issues
+    if kind.startswith("dropped_"):
+        assert report.anchor_match_score == 0
+    elif kind == "attribution_changed":
+        assert report.anchor_match_score == 100
+    else:
+        assert report.anchor_match_score is None
     assert kind in {issue.kind for issue in report.issues}
 
 
@@ -36,7 +43,7 @@ def test_review(source, candidate, kind):
     ],
 )
 def test_preserved(source, candidate):
-    assert verify_facts(source, candidate).fidelity_score == 100
+    assert verify_facts(source, candidate).anchor_match_score == 100
 
 
 def test_repeated_claims():

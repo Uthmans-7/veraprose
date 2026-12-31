@@ -446,7 +446,7 @@
         const fa = data.fact_audit;
         $("mFact").className = `v ${fa.decision === "clear" ? "good" : "bad"}`;
         $("mFact").textContent = fa.decision.toUpperCase();
-        $("mFactSub").textContent = `${fa.preserved_count}/${fa.total_facts} anchors matched · ${fa.decision === "clear" ? "Check meaning manually" : "Review needed"}`;
+        $("mFactSub").textContent = `${fa.preserved_count}/${fa.total_facts} anchors matched (${fa.anchor_match_score == null ? "N/A" : fa.anchor_match_score + "%"}) · ${fa.decision === "clear" ? "Check meaning manually" : "Review needed"}`;
 
         $("mBurst").textContent = `${data.audit_before.metrics.burstiness_cv.toFixed(2)} → ${data.audit_after.metrics.burstiness_cv.toFixed(2)}`;
         $("mSkel").textContent = data.skeleton_comparison.function_word_skeleton_similarity.toFixed(2);

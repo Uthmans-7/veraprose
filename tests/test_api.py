@@ -54,7 +54,8 @@ def test_audit_facts_voice_and_rewrite_endpoints() -> None:
     )
     assert rewrite_res.status_code == 200
     body = rewrite_res.json()
-    assert body["fact_audit"]["passed"] is True
+    assert body["fact_audit"]["passed"] is False
+    assert body["fact_audit"]["decision"] == "review"
     assert (
         body["audit_after"]["overall_risk_score"]
         < body["audit_before"]["overall_risk_score"]

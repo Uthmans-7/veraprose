@@ -17,8 +17,9 @@ def test_pipeline_local_clean_preserves_facts_and_lowers_risk() -> None:
     assert "Great question" not in res.rewritten
     assert "I hope this helps" not in res.rewritten
     assert res.audit_after.overall_risk_score < res.audit_before.overall_risk_score
-    assert res.fact_audit.passed is True
-    assert res.fact_audit.fidelity_score >= 95.0
+    assert res.fact_audit.passed is False
+    assert res.fact_audit.decision == "review"
+    assert res.fact_audit.anchor_match_score >= 95.0
 
 
 def test_pipeline_triggers_automatic_fact_repair_pass() -> None:
@@ -48,8 +49,9 @@ def test_pipeline_triggers_automatic_fact_repair_pass() -> None:
 
     assert len(calls) == 2
     assert res.repair_passes == 1
-    assert res.fact_audit.passed is True
-    assert res.fact_audit.fidelity_score == 100.0
+    assert res.fact_audit.passed is False
+    assert res.fact_audit.decision == "review"
+    assert res.fact_audit.anchor_match_score == 100.0
     assert "$12,000" in calls[1]
     assert "(Lee, 2025)" in calls[1]
 

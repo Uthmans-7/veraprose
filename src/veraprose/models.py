@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 Severity = Literal["high", "medium", "low"]
 RiskBand = Literal["low", "moderate", "elevated", "high"]
@@ -134,14 +134,26 @@ class FactIssue(BaseModel):
 class FactAuditReport(BaseModel):
     """Verification report comparing source facts against rewritten text."""
 
-    fidelity_score: float = Field(ge=0.0, le=100.0)
-    passed: bool = Field(description="Legacy check result only. Use decision for the final review verdict.")
     decision: Literal["clear", "flag", "review"] = "review"
     total_facts: int
     preserved_count: int
     dropped_facts: list[FactItem] = Field(default_factory=list)
     qualifier_warnings: list[FactIssue] = Field(default_factory=list)
     issues: list[FactIssue] = Field(default_factory=list)
+
+
+    @computed_field
+    @property
+    def passed(self) -> bool:
+        return self.decision == "clear"
+
+    @computed_field
+    @property
+    def anchor_match_score(self) -> float | None:
+        """Percent of source hard anchors matched. Undefined for an empty source set."""
+        if not self.total_facts:
+            return None
+        return round(100 * self.preserved_count / self.total_facts, 1)
 
 
 class VoiceProfile(BaseModel):
