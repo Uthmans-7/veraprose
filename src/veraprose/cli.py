@@ -1,4 +1,4 @@
-"""Rich Typer CLI for VeraProse (v0.2.0)."""
+"""Rich Typer CLI for VeraProse."""
 
 from __future__ import annotations
 
