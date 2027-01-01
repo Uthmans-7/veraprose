@@ -160,7 +160,6 @@ def _build_repair_prompt(
     missing_facts: list[str],
     missing_locks: list[str],
     review_notes: list[str],
-    skeleton_too_close: bool,
 ) -> str:
     issues_lines: list[str] = []
     if missing_locks:
@@ -175,10 +174,6 @@ def _build_repair_prompt(
         )
     if review_notes:
         issues_lines.extend(review_notes)
-    if skeleton_too_close:
-        issues_lines.append(
-            "The sentence architecture is still too close to the original AI draft; restructure sentence openings and clause order more naturally."
-        )
 
     issues_lines.append(
         "Do not open sentences with stock transitions such as Furthermore, "
@@ -250,22 +245,15 @@ def run_pipeline(
         )
         rewritten_masked = strip_stock_transitions(rewritten_masked)
 
-        # Pass 3: Fact Guard + Markup Lock Check + Syntactic Skeleton Check + Bounded Repair Loop
+        # Pass 3: Fact Guard + Markup Lock Check + Bounded Repair Loop
         for _ in range(request.max_repair_passes):
             fact_check = verify_facts(prose_input, rewritten_masked)
-            skel_check = compare_syntactic_skeleton(prose_input, rewritten_masked)
             missing_locks = (
                 restore_markup(rewritten_masked, shielded)[1] if shielded else []
             )
 
-            skeleton_too_close = (
-                request.mode != "minimal"
-                and (
-                    skel_check.verbatim_5gram_overlap > 0.35
-                    or skel_check.function_word_skeleton_similarity > 0.65
-                )
-            )
-            needs_repair = (fact_check.decision == "flag") or bool(missing_locks) or skeleton_too_close
+            # A close rewrite is acceptable; repair only hard problems.
+            needs_repair = fact_check.decision == "flag" or bool(missing_locks)
             if not needs_repair:
                 break
 
@@ -275,7 +263,6 @@ def run_pipeline(
                 missing_facts=[f.value for f in fact_check.dropped_facts],
                 missing_locks=missing_locks,
                 review_notes=[w.message for w in fact_check.issues if w.severity == "warning"],
-                skeleton_too_close=skeleton_too_close,
             )
             rewritten_masked, resolved_model = invoke(
                 provider=request.provider,
