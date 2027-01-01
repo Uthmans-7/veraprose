@@ -98,6 +98,8 @@ _ALIGN_STOPWORDS = frozenset(
 )
 _MIN_SIMILARITY = 0.25
 _MIN_CONTAINMENT = 0.3
+# Above this many sentence pairs, compare by position so time stays bounded.
+_MAX_ALIGN_CELLS = 40_000
 Group = tuple[list[str], list[str]]
 
 
@@ -185,6 +187,10 @@ def _align_run(
 ) -> list[Group]:
     """Align one changed run monotonically with 1-1, 2-1, 1-2, 1-0 and 0-1 moves."""
     n, m = len(before), len(after)
+    if n * m > _MAX_ALIGN_CELLS:
+        return _pair_leftovers(
+            [*(([s], []) for s in before), *(([], [s]) for s in after)]
+        )
     left_stems = [_content_stems(s, extract) for s in before]
     right_stems = [_content_stems(s, extract) for s in after]
     best = [[float("-inf")] * (m + 1) for _ in range(n + 1)]
