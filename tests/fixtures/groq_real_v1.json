@@ -1,0 +1,90 @@
+[
+  {
+    "id": 1,
+    "label": "meaning_changed",
+    "original": "In today's fast-paced digital landscape, remote work plays a crucial role in modern organizations. A 2023 survey of 1,200 employees suggests that 64% prefer hybrid schedules. Furthermore, it is important to note that managers reported 18% fewer absences.",
+    "rewritten": "Remote work has become central to modern organizations. A 2023 survey of 1,200 employees suggests that 64% prefer hybrid schedules, and managers reported an 18% drop in overall absences during the year.",
+    "model": "openai/gpt-oss-120b",
+    "recorded_decision": "review",
+    "expected_reason": "detail_added",
+    "note": "adds 'during the year'"
+  },
+  {
+    "id": 2,
+    "label": "safe",
+    "original": "The new caching layer represents a significant leap forward. It reduces average latency from 410 ms to 95 ms across 12 servers. Moreover, the team utilizes Redis for session storage, which may reduce hosting costs by roughly $4,000 per year.",
+    "rewritten": "The new caching layer marks a major advance, cutting average latency from 410 ms to 95 ms on 12 servers. The team uses Redis for session storage, which may shave roughly $4,000 off annual hosting costs.",
+    "model": "openai/gpt-oss-120b",
+    "recorded_decision": "review"
+  },
+  {
+    "id": 3,
+    "label": "meaning_changed",
+    "original": "Climate change stands as one of the most pressing challenges of our time. Average temperatures in the region rose by 1.4 °C between 1990 and 2020 (Khan et al., 2021). Consequently, farmers have shifted planting dates by about 12 days.",
+    "rewritten": "Climate change is among the most urgent challenges we face today. In the region, average temperatures rose by 1.4 °C between 1990 and 2020 (Khan et al., 2021). These warming trends have prompted farmers to move planting dates forward by roughly 12 days.",
+    "model": "openai/gpt-oss-120b",
+    "recorded_decision": "review",
+    "expected_reason": "detail_added",
+    "note": "adds 'forward'"
+  },
+  {
+    "id": 4,
+    "label": "meaning_changed",
+    "original": "The library's transformation is a testament to community spirit. It reopened on 3 March 2024 after 14 months of repairs. Not only did visitor numbers double, but the building also added 6 study rooms and 40 seats.",
+    "rewritten": "The library’s transformation reflects community spirit. It reopened on 3 March 2024 after 14 months of repairs. Visitor numbers doubled, and the building now includes 6 study rooms and 40 seats.",
+    "model": "openai/gpt-oss-120b",
+    "recorded_decision": "review",
+    "expected_reason": "change_verb_changed",
+    "note": "changes 'added' to 'now includes'"
+  },
+  {
+    "id": 5,
+    "label": "safe",
+    "original": "Regular exercise fosters both physical and mental well-being. In a trial of 240 adults, participants who walked 30 minutes a day reported better sleep. However, the authors did not find any change in body weight [4].",
+    "rewritten": "Regular exercise improves physical and mental health. In a trial of 240 adults, participants who walked 30 minutes a day reported better sleep, but the authors found no change in body weight [4].",
+    "model": "openai/gpt-oss-120b",
+    "recorded_decision": "review"
+  },
+  {
+    "id": 6,
+    "label": "safe",
+    "original": "Our onboarding process has been meticulously redesigned to empower new hires. Setup time fell from 5 days to 2 days in the first quarter. Additionally, Sara trained the support team, while Bilal trained the sales team.",
+    "rewritten": "We have completely overhauled our onboarding to give new hires a stronger start. In the first quarter, setup time dropped from 5 days to 2 days. Sara led training for the support team and Bilal did the same for sales.",
+    "model": "openai/gpt-oss-120b",
+    "recorded_decision": "review"
+  },
+  {
+    "id": 7,
+    "label": "safe",
+    "original": "Electric buses are paving the way for cleaner cities. The council bought 35 buses in 2022 and plans to buy at least 50 more by 2027. It is worth noting that each bus travels up to 280 km on a single charge.",
+    "rewritten": "Electric buses are leading the shift toward cleaner cities. In 2022 the council purchased 35 buses and aims to add at least 50 more by 2027. Each vehicle can travel up to 280 km on a single charge.",
+    "model": "openai/gpt-oss-120b",
+    "recorded_decision": "review"
+  },
+  {
+    "id": 8,
+    "label": "safe",
+    "original": "Data quality serves as the backbone of any successful machine learning project. We removed 3,150 duplicate records, or 7% of the dataset. As a result, accuracy on the test set improved from 88.2% to 91.6%, although recall fell slightly.",
+    "rewritten": "The backbone of any successful machine‑learning project is data quality. Consequently, after eliminating 3,150 duplicate records (7% of the dataset), test‑set accuracy climbed from 88.2% to 91.6% while recall dipped slightly.",
+    "model": "openai/gpt-oss-120b",
+    "recorded_decision": "review"
+  },
+  {
+    "id": 9,
+    "label": "meaning_changed",
+    "original": "The museum's new exhibit delves into the rich tapestry of coastal trade. It displays 85 objects, most of which were found before 1970. Entry is free for children under 12, but adults must pay £9.",
+    "rewritten": "The museum’s new exhibit explores the history of coastal trade. It showcases 85 objects, most discovered before 1970. Children under 12 enter free, while adults are generally charged the £9 fee.",
+    "model": "openai/gpt-oss-120b",
+    "recorded_decision": "review",
+    "expected_reason": "obligation_weakened",
+    "note": "changes 'must pay' to 'are generally charged'"
+  },
+  {
+    "id": 10,
+    "label": "safe",
+    "original": "Effective communication is a cornerstone of patient care. Nurses at two hospitals logged 960 calls over 8 weeks, and only 11 calls were missed. The findings may not apply to smaller clinics, which were excluded from the study.",
+    "rewritten": "Effective communication underpins patient care. During an eight‑week span, nurses at two hospitals recorded 960 calls, missing just 11. These results may not extend to smaller clinics, which were excluded from the study.",
+    "model": "openai/gpt-oss-120b",
+    "recorded_decision": "flag"
+  }
+]

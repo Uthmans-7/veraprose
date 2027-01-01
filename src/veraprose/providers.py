@@ -65,7 +65,7 @@ PROVIDERS: dict[str, ProviderSpec] = {
     "groq": ProviderSpec(
         id="groq",
         label="Groq (BYOK)",
-        default_model="llama-3.3-70b-versatile",
+        default_model="openai/gpt-oss-120b",
         env_var="GROQ_API_KEY",
         default_base_url="https://api.groq.com/openai/v1",
         local=False,
@@ -181,6 +181,23 @@ def _preserve_case_sub(pattern: re.Pattern[str], replacement: str, text: str) ->
         return replacement
 
     return pattern.sub(_repl, text)
+
+
+# Sentence-initial stock transitions that models keep even when told not to.
+_STOCK_TRANSITION_RE = re.compile(
+    r"(?:^|(?<=[.!?]\s))(?:Furthermore|Moreover|Additionally|In addition"
+    r"|Consequently|As a result|Notably|Importantly|Ultimately|In conclusion),\s+",
+    re.MULTILINE,
+)
+
+
+def strip_stock_transitions(text: str) -> str:
+    """Remove stock transitions that open a sentence and recapitalize.
+
+    Only a capitalized transition followed by a comma at a sentence start is
+    removed; mid-sentence uses such as "; consequently," are left alone.
+    """
+    return _preserve_case_sub(_STOCK_TRANSITION_RE, "", text)
 
 
 def run_local_clean(text: str) -> str:

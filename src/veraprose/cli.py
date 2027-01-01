@@ -13,7 +13,7 @@ from rich.table import Table
 from veraprose.analyzer import audit_text
 from veraprose.documents import read_document, write_document
 from veraprose.fact_guard import extract_facts, verify_facts
-from veraprose.models import RewriteMode, RewriteRequest
+from veraprose.models import FactAuditReport, RewriteMode, RewriteRequest
 from veraprose.neural_detector import analyze_watermarks, strip_invisible_watermarks
 from veraprose.pipeline import run_pipeline
 from veraprose.providers import list_providers
@@ -141,9 +141,17 @@ def clean_watermarks_cmd(
         typer.echo(cleaned)
 
 
-def _print_sentence_reviews(report):
+def _print_sentence_reviews(report: FactAuditReport) -> None:
+    """Print each sentence review with its level and reasons."""
     for item in report.sentence_reviews:
-        console.print(f"Original  {item.original or '∅'}\nEdited    {item.edited or '∅'}\n{item.changed_words}", markup=False)
+        reasons = "\n".join(f"  - {r.message}" for r in item.reasons)
+        console.print(
+            f"[{item.level}]\n"
+            f"Original  {item.original or '∅'}\n"
+            f"Edited    {item.edited or '∅'}\n"
+            f"{item.changed_words}\n{reasons}",
+            markup=False,
+        )
 
 
 @app.command()

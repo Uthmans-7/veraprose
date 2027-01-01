@@ -16,13 +16,20 @@ from veraprose.models import (
     VoiceProfile,
 )
 from veraprose.neural_detector import strip_invisible_watermarks
-from veraprose.providers import call_llm, resolve_model, run_local_clean
+from veraprose.providers import (
+    call_llm,
+    resolve_model,
+    run_local_clean,
+    strip_stock_transitions,
+)
 from veraprose.voice import build_voice_profile
 
 MODE_INSTRUCTIONS: dict[RewriteMode, str] = {
     "balanced": (
-        "Rewrite the prose so it reads clearly, naturally, and directly like a skilled human writer. "
-        "Change sentence architecture and rhythm rather than swapping words in place. Keep total length within ±15% of the source."
+        "Edit the prose so it reads clearly, naturally and directly, like a skilled "
+        "human writer. Fix the flagged patterns and stiff phrasing; vary rhythm only "
+        "where it helps. Leave sentences that already read well unchanged. Keep total "
+        "length within ±15% of the source."
     ),
     "structural": (
         "Perform a deep structure-first rewrite: reorganize how points flow within paragraphs, merge overly choppy clauses, "
@@ -42,15 +49,61 @@ MODE_INSTRUCTIONS: dict[RewriteMode, str] = {
     ),
 }
 
-SYSTEM_PROMPT = """You are VeraProse, an expert human editor specializing in natural prose, personal voice matching, and strict factual fidelity.
-
-Non-negotiable rules:
-1. NEVER drop, alter, round, or invent numbers, percentages, currencies, dates, proper names, URLs, quotes, or academic citations.
-2. NEVER strengthen epistemic qualifiers: keep hedged claims hedged (e.g., do not change "an estimated 4.2%" to "4.2%" or "suggests" to "proves").
-3. NEVER alter, drop, or translate placeholder tokens like [[VP_LOCK_0]], [[VP_LOCK_1]] — preserve them verbatim in their exact logical positions.
-4. NEVER use awkward thesaurus synonyms, broken grammar, or filler padding to disguise text.
-5. DO restructure monotonous sentence skeletons, vary sentence length organically, and strip AI clichés ("delve", "tapestry", "it's not just X, it's Y", "Furthermore,", "In today's fast-paced world", trailing "-ing" commentary).
-6. Output ONLY the rewritten prose — no preamble, no explanations, no markdown fences."""
+_SYSTEM_RULES = [
+    (
+        'You are VeraProse, an expert human editor specializing in natural prose, '
+        'personal voice matching, and strict factual fidelity.'
+    ),
+    '',
+    'Non-negotiable rules:',
+    (
+        '1. NEVER drop, alter, round, or invent numbers, percentages, currencies, '
+        'dates, proper names, URLs, quotes, or academic citations.'
+    ),
+    (
+        '2. Add no new details. Do not add time frames ("during the year", "annually"),'
+        ' directions ("forward", "earlier"), scope words ("overall", "all", "every"), '
+        'causes, results or examples that the source does not state.'
+    ),
+    (
+        '3. Keep the exact force of key words. "must" and "required" stay obligations '
+        '(never "generally" or "usually"). Change verbs such as "added" or "removed" '
+        'stay change verbs (never "now includes"). "only" keeps its restriction, and '
+        '"not", "no" and "never" keep their negation. "Not only ... but also" may '
+        'become "and".'
+    ),
+    (
+        '4. NEVER strengthen epistemic qualifiers: keep hedged claims hedged (e.g., do '
+        'not change "an estimated 4.2%" to "4.2%" or "suggests" to "proves").'
+    ),
+    (
+        '5. NEVER alter, drop, or translate placeholder tokens like [[VP_LOCK_0]], '
+        '[[VP_LOCK_1]] — preserve them verbatim in their exact logical positions.'
+    ),
+    (
+        '6. Leave a sentence unchanged when it has no flagged pattern and already reads'
+        ' clearly. Do not rewrite for the sake of change.'
+    ),
+    (
+        "7. Keep the author's voice: the same person (I, we, they), tense, register and"
+        ' terminology. Do not turn a report into marketing copy or add enthusiasm.'
+    ),
+    (
+        '8. Cut stock transitions ("Furthermore,", "Moreover,", "Additionally,", "In '
+        'addition,", "Consequently,") and AI clichés ("delve", "tapestry", "it\'s not '
+        'just X, it\'s Y", "In today\'s fast-paced world", trailing "-ing" commentary). '
+        'Join or split sentences only where it reads better.'
+    ),
+    (
+        '9. NEVER use awkward thesaurus synonyms, broken grammar, or filler padding to '
+        'disguise text.'
+    ),
+    (
+        '10. Output ONLY the rewritten prose — no preamble, no explanations, no '
+        'markdown fences.'
+    ),
+]
+SYSTEM_PROMPT = "\n".join(_SYSTEM_RULES)
 
 
 def _build_rewrite_prompt(
@@ -107,7 +160,6 @@ def _build_repair_prompt(
     missing_facts: list[str],
     missing_locks: list[str],
     review_notes: list[str],
-    skeleton_too_close: bool,
 ) -> str:
     issues_lines: list[str] = []
     if missing_locks:
@@ -122,11 +174,11 @@ def _build_repair_prompt(
         )
     if review_notes:
         issues_lines.extend(review_notes)
-    if skeleton_too_close:
-        issues_lines.append(
-            "The sentence architecture is still too close to the original AI draft; restructure sentence openings and clause order more naturally."
-        )
 
+    issues_lines.append(
+        "Do not open sentences with stock transitions such as Furthermore, "
+        "Moreover, Additionally or Consequently, and add no new details."
+    )
     return (
         "Revise the candidate draft below to fix ONLY the verification issues listed, "
         "keeping the prose natural and returning ONLY the revised text.\n\n"
@@ -191,23 +243,17 @@ def run_pipeline(
             base_url=request.base_url,
             temperature=request.temperature,
         )
+        rewritten_masked = strip_stock_transitions(rewritten_masked)
 
-        # Pass 3: Fact Guard + Markup Lock Check + Syntactic Skeleton Check + Bounded Repair Loop
+        # Pass 3: Fact Guard + Markup Lock Check + Bounded Repair Loop
         for _ in range(request.max_repair_passes):
             fact_check = verify_facts(prose_input, rewritten_masked)
-            skel_check = compare_syntactic_skeleton(prose_input, rewritten_masked)
             missing_locks = (
                 restore_markup(rewritten_masked, shielded)[1] if shielded else []
             )
 
-            skeleton_too_close = (
-                request.mode != "minimal"
-                and (
-                    skel_check.verbatim_5gram_overlap > 0.35
-                    or skel_check.function_word_skeleton_similarity > 0.65
-                )
-            )
-            needs_repair = (fact_check.decision == "flag") or bool(missing_locks) or skeleton_too_close
+            # A close rewrite is acceptable; repair only hard problems.
+            needs_repair = fact_check.decision == "flag" or bool(missing_locks)
             if not needs_repair:
                 break
 
@@ -217,7 +263,6 @@ def run_pipeline(
                 missing_facts=[f.value for f in fact_check.dropped_facts],
                 missing_locks=missing_locks,
                 review_notes=[w.message for w in fact_check.issues if w.severity == "warning"],
-                skeleton_too_close=skeleton_too_close,
             )
             rewritten_masked, resolved_model = invoke(
                 provider=request.provider,
@@ -228,6 +273,8 @@ def run_pipeline(
                 base_url=request.base_url,
                 temperature=max(0.2, request.temperature - 0.2),
             )
+            # Models often keep a stock opener; remove it deterministically.
+            rewritten_masked = strip_stock_transitions(rewritten_masked)
             repair_passes += 1
 
     # Restore protected Markdown/LaTeX blocks

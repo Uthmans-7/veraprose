@@ -140,10 +140,29 @@ class FactIssue(BaseModel):
     message: str
 
 
+ReviewLevel = Literal["fact_changed", "meaning_changed", "reworded"]
+
+
+class ReviewReason(BaseModel):
+    """Why a sentence review has its level."""
+
+    kind: str
+    message: str
+
+
 class SentenceReview(BaseModel):
+    """One changed sentence group, its level and the reasons for it.
+
+    fact_changed: a hard anchor in this group is unmatched.
+    meaning_changed: a targeted meaning check gave a reason.
+    reworded: changed, but no check matched. Compare it yourself.
+    """
+
     original: str
     edited: str
     changed_words: str
+    level: ReviewLevel = "reworded"
+    reasons: list[ReviewReason] = Field(default_factory=list)
 
 
 class FactAuditReport(BaseModel):
