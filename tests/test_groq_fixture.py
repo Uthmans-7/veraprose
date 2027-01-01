@@ -27,17 +27,22 @@ def test_fixture_shape() -> None:
 
 @pytest.mark.parametrize("pair", _pairs("meaning_changed"), ids=lambda p: p["id"])
 def test_meaning_changes_are_caught(pair: dict[str, Any]) -> None:
-    """Each meaning change is reviewed or flagged with the expected reason."""
+    """Each meaning change has a meaning_changed entry with the expected reason."""
     report = verify_facts(pair["original"], pair["rewritten"])
     assert report.decision in {"review", "flag"}
-    assert pair["expected_reason"] in {issue.kind for issue in report.issues}
+    reasons = {
+        reason.kind
+        for entry in report.sentence_reviews
+        if entry.level == "meaning_changed"
+        for reason in entry.reasons
+    }
+    assert pair["expected_reason"] in reasons
 
 
-def test_safe_rewrites_mostly_pass() -> None:
-    """At least five of the six safe rewrites come out clear."""
-    passed = [
-        pair["id"]
-        for pair in _pairs("safe")
-        if verify_facts(pair["original"], pair["rewritten"]).passed
-    ]
-    assert len(passed) >= 5, passed
+@pytest.mark.parametrize("pair", _pairs("safe"), ids=lambda p: p["id"])
+def test_other_pairs_are_only_reworded(pair: dict[str, Any]) -> None:
+    """Pairs without a known meaning change hold only reworded entries."""
+    report = verify_facts(pair["original"], pair["rewritten"])
+    assert report.sentence_reviews
+    assert {entry.level for entry in report.sentence_reviews} == {"reworded"}
+    assert report.decision == "review" and report.passed is False

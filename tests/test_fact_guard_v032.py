@@ -212,7 +212,10 @@ def test_meaning_checks_give_reasons(source: str, candidate: str, kind: str) -> 
         ("Tea rose 2% and coffee rose 6%.", "Coffee rose 6% and tea rose 2%."),
     ],
 )
-def test_safe_paraphrases_clear(source: str, candidate: str) -> None:
-    """Paraphrases that keep every checked property come out clear."""
+def test_paraphrases_without_known_problem_are_reworded(
+    source: str, candidate: str
+) -> None:
+    """Paraphrases no check explains are reworded and still need review."""
     report = verify_facts(source, candidate)
-    assert report.decision == "clear", report.issues
+    assert {r.level for r in report.sentence_reviews} == {"reworded"}
+    assert report.decision == "review"

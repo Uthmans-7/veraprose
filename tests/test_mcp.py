@@ -60,5 +60,5 @@ def test_mcp_tool_calls_execute_end_to_end() -> None:
     assert nat_resp["result"]["isError"] is False
     nat_data = json.loads(nat_resp["result"]["content"][0]["text"])
     assert "`fast_hash`" in nat_data["rewritten"]
-    # "Furthermore," -> "Also," and utilizes -> uses keep the claim (0.3.2).
-    assert nat_data["fact_audit"]["decision"] == "clear"
+    assert nat_data["fact_audit"]["passed"] is False
+    assert nat_data["fact_audit"]["decision"] == "review"

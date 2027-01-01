@@ -8,8 +8,15 @@ from decimal import Decimal, localcontext
 
 from veraprose.claims import claim_issues
 from veraprose.content_review import comparison_keys, sentence_reviews
-from veraprose.meaning_checks import group_issues
-from veraprose.models import FactAuditReport, FactIssue, FactItem, FactManifest
+from veraprose.meaning_checks import MEANING_KINDS, group_issues
+from veraprose.models import (
+    FactAuditReport,
+    FactIssue,
+    FactItem,
+    FactManifest,
+    ReviewReason,
+    SentenceReview,
+)
 
 _URL_RE = re.compile(r"https?://[^\s)\]>\"']+|www\.[^\s)\]>\"']+", re.IGNORECASE)
 _BRACKET_CITATION_RE = re.compile(r"\[\d+(?:\s*[-–,]\s*\d+)*\]")
@@ -379,6 +386,56 @@ def _hedges(text: str) -> list[str]:
     return groups
 
 
+REWORDED = ReviewReason(
+    kind="reworded", message="No known problem found. Compare it yourself."
+)
+_LEVEL_ORDER = {"fact_changed": 0, "meaning_changed": 1, "reworded": 2}
+
+
+def _leveled_reviews(
+    original: str,
+    rewritten: str,
+    dropped: list[FactItem],
+    added: list[FactItem],
+) -> list[SentenceReview]:
+    """Give each changed sentence group a level and reasons, most severe first.
+
+    A group is fact_changed when it holds an anchor that is unmatched across
+    the whole text (so an anchor that only moved does not count), then
+    meaning_changed when a targeted check gives a reason, else reworded.
+    """
+    dropped_keys = {it.match_key for it in dropped}
+    added_keys = {it.match_key for it in added}
+
+    def keys(text: str) -> list[tuple[str, str]]:
+        return comparison_keys(text, _occurrences)
+
+    leveled = []
+    for sentence in sentence_reviews(original, rewritten, _occurrences):
+        facts = [
+            ReviewReason(
+                kind=f"{side}_{it.kind}",
+                message=f"{label} {it.kind} '{it.value}'.",
+            )
+            for text, side, label, unmatched in (
+                (sentence.original, "dropped", "Unmatched source", dropped_keys),
+                (sentence.edited, "added", "New or changed", added_keys),
+            )
+            for _, it in _occurrences(text)
+            if it.kind != "qualifier" and it.match_key in unmatched
+        ]
+        meaning = [
+            ReviewReason(kind=m.kind, message=m.message)
+            for m in group_issues(sentence.original, sentence.edited, original, keys)
+        ]
+        sentence.level = (
+            "fact_changed" if facts else "meaning_changed" if meaning else "reworded"
+        )
+        sentence.reasons = [*facts, *meaning] or [REWORDED]
+        leveled.append(sentence)
+    return sorted(leveled, key=lambda s: _LEVEL_ORDER[s.level])
+
+
 def verify_facts(original: str, rewritten: str) -> FactAuditReport:
     """Flag observable differences for review. A clean result cannot establish truth."""
     source = _occurrences(original)
@@ -401,7 +458,8 @@ def verify_facts(original: str, rewritten: str) -> FactAuditReport:
             FactIssue(kind=kind, severity="warning", expected=expected, message=message)
         )
 
-    for it in _unmatched(candidate, source):
+    added = _unmatched(candidate, source)
+    for it in added:
         review(
             f"added_{it.kind}",
             "source-supported anchor",
@@ -441,19 +499,16 @@ def verify_facts(original: str, rewritten: str) -> FactAuditReport:
     total_hard = len(hard_facts)
     preserved = total_hard - len(dropped)
 
-    # A changed sentence needs review only when a targeted check gives a reason.
-    sentences = sentence_reviews(original, rewritten, _occurrences)
-    if not any(i.kind == "limited_evidence" for i in issues):
-
-        def keys(text: str) -> list[tuple[str, str]]:
-            return comparison_keys(text, _occurrences)
-
+    # 0.3.1 rule: every changed sentence needs review. Levels add the reason.
+    sentences = _leveled_reviews(original, rewritten, dropped, added)
+    limited = any(i.kind == "limited_evidence" for i in issues)
+    if not limited:
         for sentence in sentences:
-            reasons = group_issues(sentence.original, sentence.edited, original, keys)
-            if not reasons:
-                continue
-            issues.extend(reason.to_fact_issue() for reason in reasons)
-            if not anchor_change:
+            for reason in sentence.reasons:
+                if reason.kind in MEANING_KINDS:
+                    review(reason.kind, "unchanged meaning", reason.message)
+        if not anchor_change:
+            for sentence in sentences:
                 review("content_changed", "unchanged meaning", sentence.changed_words)
     decision = "flag" if anchor_change else "review" if issues else "clear"
 

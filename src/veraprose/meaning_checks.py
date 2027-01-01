@@ -13,6 +13,7 @@ from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
+from veraprose.claims import negation_count
 from veraprose.models import FactIssue
 
 
@@ -315,6 +316,37 @@ def _changed_mood(left: str, right: str) -> list[MeaningIssue]:
     ]
 
 
+def _changed_negation(left: str, right: str) -> list[MeaningIssue]:
+    """A different number of negations inside this group."""
+    if negation_count(left) == negation_count(right):
+        return []
+    return [
+        MeaningIssue(
+            "negation_changed",
+            "source polarity",
+            "Negation count changed in this sentence. Check the claim.",
+        )
+    ]
+
+
+MEANING_KINDS = frozenset(
+    {
+        "detail_added",
+        "obligation_weakened",
+        "change_verb_changed",
+        "direction_changed",
+        "polarity_changed",
+        "bound_changed",
+        "causality_added",
+        "order_changed",
+        "mood_changed",
+        "negation_changed",
+        "content_dropped",
+        "content_added",
+    }
+)
+
+
 def group_issues(
     left: str,
     right: str,
@@ -353,4 +385,5 @@ def group_issues(
     issues += _added_causality(left, right)
     issues += _changed_order(left, right, keys)
     issues += _changed_mood(left, right)
+    issues += _changed_negation(left, right)
     return issues
