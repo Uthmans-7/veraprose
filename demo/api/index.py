@@ -239,6 +239,11 @@ def _spans(text: str, sentences: list[str]) -> list[tuple[int, int]]:
     return spans
 
 
+def _slice(text: str, spans: list[tuple[int, int]]) -> str:
+    """Return the text covered by neighbouring sentences, spacing included."""
+    return text[spans[0][0] : spans[-1][1]] if spans else ""
+
+
 def _gap_after(text: str, spans: list[tuple[int, int]], index: int) -> str:
     """Return the spacing between a sentence and the next one."""
     if index + 1 >= len(spans):
@@ -263,8 +268,8 @@ def build_units(original: str, edited: str, report: FactAuditReport) -> list[Uni
             )
             finding = _finding(review)
         i, j = i + len(left), j + len(right)
-        old = original[old_spans[i - len(left)][0] : old_spans[i - 1][1]] if left else ""
-        new = edited[new_spans[j - len(right)][0] : new_spans[j - 1][1]] if right else ""
+        old = _slice(original, old_spans[i - len(left) : i])
+        new = _slice(edited, new_spans[j - len(right) : j])
         gap = (
             _gap_after(edited, new_spans, j - 1)
             if right
