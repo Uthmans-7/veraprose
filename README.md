@@ -107,7 +107,9 @@ npx skills add Uthmans-7/veraprose
 
 ## Public demo
 
-The [`demo`](demo) folder holds a small public page for comparing an original with a rewrite. It has no rewriting, API keys, custom URLs or storage, and each text is limited to 5,000 characters. It is separate from the local Studio, which should stay on your own machine.
+The [`demo`](demo) folder holds a small public page that rewrites a text with Groq, shows every change, and lets the reader keep or undo each one. Changed facts and likely meaning changes start as the original. It can also compare two texts you already have. Rewrites are limited to 2,000 characters and comparisons to 5,000. Visitors can't enter API keys or custom URLs, and nothing is stored. It is separate from the local Studio, which should stay on your own machine.
+
+Set `GROQ_API_KEY` in the host's environment settings to switch rewriting on. Without it, the saved example and the comparison still work. The daily limit in `demo/api/index.py` is counted per server instance, so it is only approximate. Add a rate limit at the host before sharing a page with rewriting switched on.
 
 To deploy it on Vercel, import this repository, set the root directory to `demo` and leave the framework preset as "Other". `demo/requirements.txt` pins the VeraProse commit it runs, so update that commit when Core changes.
 

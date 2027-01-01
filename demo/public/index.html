@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VeraProse: did the rewrite change your facts?</title>
-<meta name="description" content="Paste your text and an AI rewrite. VeraProse shows changed numbers, dates, citations and wording.">
-<meta property="og:title" content="VeraProse: did the rewrite change your facts?">
-<meta property="og:description" content="Paste your text and an AI rewrite. See changed numbers, dates, citations and wording.">
+<title>VeraProse: a rewrite that shows what it changed</title>
+<meta name="description" content="Rewrite stiff text, see every change, and keep or undo each one.">
+<meta property="og:title" content="VeraProse: a rewrite that shows what it changed">
+<meta property="og:description" content="Rewrite stiff text, see every change, and keep or undo each one.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" defer></script>
@@ -18,11 +18,31 @@
 </header>
 <main>
   <section class="intro">
-    <h1>Did the rewrite change your facts?</h1>
-    <p>Paste your text and the AI’s version. VeraProse marks changed numbers, dates and citations in red, and changed wording in blue. The example below is made up, so replace it with your own text.</p>
+    <h1>A rewrite that shows you what it changed</h1>
+    <p>AI can make text read better and still change what it says. VeraProse rewrites yours, marks every change, and lets you keep or undo each one.</p>
   </section>
 
-  <form id="form" novalidate>
+  <fieldset class="modes">
+    <legend>What do you want to do?</legend>
+    <label><input type="radio" name="mode" value="rewrite" checked><span>Rewrite my text</span></label>
+    <label><input type="radio" name="mode" value="compare"><span>Check a rewrite I have</span></label>
+  </fieldset>
+
+  <form id="rewrite-form" novalidate>
+    <div class="sheets single">
+      <div class="sheet">
+        <div class="sheet-head"><label for="source">Your text</label><output id="source-count" for="source"></output></div>
+        <textarea id="source" spellcheck="false" aria-describedby="rewrite-privacy"></textarea>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="submit" class="primary" id="rewrite">Rewrite my text</button>
+      <button type="button" class="quiet" id="rewrite-example">Show a saved example</button>
+    </div>
+    <p class="privacy" id="rewrite-privacy">Your text goes to this server and then to Groq, an AI service, to be rewritten. VeraProse doesn’t store it. Don’t paste anything confidential.</p>
+  </form>
+
+  <form id="compare-form" novalidate hidden>
     <div class="sheets">
       <div class="sheet">
         <div class="sheet-head"><label for="original">Your original</label><output id="original-count" for="original"></output></div>
@@ -34,20 +54,21 @@
       </div>
     </div>
     <div class="actions">
-      <button type="submit" id="check">Check the rewrite</button>
+      <button type="submit" class="primary" id="check">Check the rewrite</button>
       <button type="button" class="quiet" id="clear">Clear both</button>
       <button type="button" class="quiet" id="example">Load example</button>
     </div>
-    <p class="privacy" id="privacy">Your text is sent to this server to be checked. VeraProse doesn’t store it. Don’t paste anything confidential.</p>
+    <p class="privacy" id="privacy">Your text is sent to this server to be checked. VeraProse doesn’t store it or send it to an AI service. Don’t paste anything confidential.</p>
   </form>
 
-  <section id="results" class="results" aria-live="polite" aria-busy="false"></section>
+  <p class="status" id="status" role="status"></p>
+  <section id="results" class="results" aria-busy="false"></section>
 
   <section class="limits">
     <h2>What it can and can’t tell you</h2>
-    <p>It catches changed numbers, dates and citations it recognises. It shows wording changes, but it can’t tell a safe rewording from a harmful one, so you’ll see some that are fine. It works on English text, compares your two versions with each other, and doesn’t check whether either one is true. It isn’t an AI detector.</p>
+    <p>It catches changed numbers, dates and citations it recognises, and some changes in meaning. It misses others, so a sentence marked “Reworded” can still be wrong. Compare those yourself. It works on English text and doesn’t check whether your original is true. It isn’t an AI detector, and it won’t predict what one says.</p>
   </section>
 </main>
-<noscript><p class="noscript">This page needs JavaScript to compare your texts.</p></noscript>
+<noscript><p class="noscript">This page needs JavaScript to work.</p></noscript>
 </body>
 </html>
