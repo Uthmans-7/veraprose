@@ -104,3 +104,20 @@ def test_levels_in_api_mcp_and_cli_json(tmp_path: Path) -> None:
         assert entry["level"] == "meaning_changed"
         assert entry["reasons"][0]["kind"] == "direction_changed"
         assert entry["reasons"][0]["message"]
+
+
+def test_cli_text_output_shows_level_and_reason(tmp_path: Path) -> None:
+    """The human-readable CLI view names each level and its reason."""
+    from typer.testing import CliRunner
+
+    from veraprose.cli import app as cli_app
+
+    left, right = tmp_path / "a.txt", tmp_path / "b.txt"
+    left.write_text("The team left at 5 pm.", encoding="utf-8")
+    right.write_text("The team stayed at 5 pm.", encoding="utf-8")
+    result = CliRunner().invoke(
+        cli_app, ["facts", "--file", str(left), "--verify", str(right)]
+    )
+    assert result.exit_code == 0, result.output
+    assert "reworded" in result.output
+    assert REWORDED_MESSAGE in result.output
